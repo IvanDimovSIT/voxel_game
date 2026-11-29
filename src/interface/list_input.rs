@@ -88,7 +88,12 @@ impl ListInput {
             let is_mouseover =
                 self.draw_row_and_check_if_mouseover(&draw_params, index, value, font);
             if is_mouseover && is_mouse_button_pressed(macroquad::input::MouseButton::Left) {
-                self.selected = Some(index + self.current_page * self.rows);
+                let item_selected = index + self.current_page * self.rows;
+                self.selected = if self.selected == Some(item_selected) {
+                    None
+                } else {
+                    Some(item_selected)
+                };
                 newly_selected = self.get_selected();
             }
         }
@@ -98,6 +103,10 @@ impl ListInput {
 
     pub fn get_all_values(&self) -> Vec<String> {
         self.values.clone()
+    }
+
+    pub fn get_all_values_slice(&self) -> &[String] {
+        &self.values
     }
 
     fn find_values_on_page_range(&self) -> Range<usize> {

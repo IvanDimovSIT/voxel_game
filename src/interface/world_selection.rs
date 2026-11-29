@@ -2,6 +2,7 @@ use std::rc::Rc;
 
 use macroquad::{
     camera::set_default_camera,
+    color::{Color, WHITE},
     input::{KeyCode, clear_input_queue, is_key_released},
     math::{Rect, Vec2, vec2},
     miniquad::window::screen_size,
@@ -13,7 +14,9 @@ use macroquad::{
 use crate::{
     interface::{
         background::draw_background,
-        button::draw_back_button,
+        button::{
+            ButtonParams, draw_back_button, draw_button_with_colors, draw_centered_autowidth_button,
+        },
         interface_context::InterfaceScreen,
         style::TEXT_COLOR,
         text::{draw_centered_multiline_text, draw_game_text, draw_version_number},
@@ -31,20 +34,19 @@ use crate::{
     voxel_engine::VoxelEngine,
 };
 
-use super::{
-    button::draw_button, list_input::ListInput, text::get_text_width, text_input::TextInput,
-};
+use super::{list_input::ListInput, text::get_text_width, text_input::TextInput};
 
 const LABEL_FONT_SIZE: f32 = 40.0;
-const TEXT_INPUT_SIZE: Vec2 = vec2(350.0, 50.0);
+const TEXT_INPUT_SIZE: Vec2 = vec2(400.0, 50.0);
 const TEXT_INPUT_FONT_SIZE: u16 = 36;
-const PLAY_BUTTON_SIZE: Vec2 = vec2(220.0, 50.0);
 const PLAY_BUTTON_FONT_SIZE: u16 = 40;
 const PLAY_BUTTON_Y_COEF: f32 = 0.5;
 const NOTIFICATION_TEXT_SIZE: f32 = 35.0;
 const DELETE_BUTTON_SIZE: Vec2 = vec2(220.0, 50.0);
 const DELETE_BUTTON_FONT_SIZE: u16 = 35;
 const DELETE_BUTTON_Y_COEF: f32 = 0.9;
+const DELETE_BUTTON_COLOR: Color = Color::from_rgba(255, 65, 50, 255);
+const DELETE_BUTTON_HOVER_COLOR: Color = Color::from_rgba(250, 120, 110, 255);
 const WORLD_LIST_WIDTH: f32 = 450.0;
 const WORLD_LIST_FONT_SIZE: f32 = 25.0;
 const WORLD_LIST_ROWS: usize = 5;
@@ -98,7 +100,7 @@ impl WorldSelectionContext {
         Self::draw_input_label(width, height, &asset_manager.font);
         self.handle_world_name_input(width, height, &asset_manager.font);
         self.handle_world_list(width, height, &asset_manager.font);
-        self.handle_play_button(asset_manager, user_settings, width, height);
+        self.handle_play_button(asset_manager, user_settings, height);
 
         let should_go_back = draw_back_button(asset_manager, user_settings) || exit_focus();
 
@@ -120,11 +122,9 @@ impl WorldSelectionContext {
         &mut self,
         asset_manager: &AssetManager,
         user_settings: &UserSettings,
-        width: f32,
         height: f32,
     ) {
-        let play_button_pressed =
-            self.draw_play_button(width, height, asset_manager, user_settings);
+        let play_button_pressed = self.draw_play_button(height, asset_manager, user_settings);
         if play_button_pressed || is_key_released(KeyCode::Enter) {
             self.validate();
             self.should_enter = self.error.is_empty();
@@ -223,15 +223,21 @@ impl WorldSelectionContext {
         user_settings: &UserSettings,
     ) -> bool {
         let delete_button_x = (width - DELETE_BUTTON_SIZE.x) / 2.0;
-        draw_button(
-            Rect {
-                x: delete_button_x,
-                y: height * DELETE_BUTTON_Y_COEF,
-                w: DELETE_BUTTON_SIZE.x,
-                h: DELETE_BUTTON_SIZE.y,
+        let rect = Rect {
+            x: delete_button_x,
+            y: height * DELETE_BUTTON_Y_COEF,
+            w: DELETE_BUTTON_SIZE.x,
+            h: DELETE_BUTTON_SIZE.y,
+        };
+        draw_button_with_colors(
+            ButtonParams {
+                rect,
+                text: "Delete world",
+                text_size: DELETE_BUTTON_FONT_SIZE,
+                bg_color: DELETE_BUTTON_COLOR,
+                bg_hover_color: DELETE_BUTTON_HOVER_COLOR,
+                text_color: WHITE,
             },
-            "Delete world",
-            DELETE_BUTTON_FONT_SIZE,
             asset_manager,
             user_settings,
         )
@@ -240,21 +246,25 @@ impl WorldSelectionContext {
     /// returns true if pressed
     fn draw_play_button(
         &mut self,
-        width: f32,
         height: f32,
         asset_manager: &AssetManager,
         user_settings: &UserSettings,
     ) -> bool {
-        let button_x = (width - PLAY_BUTTON_SIZE.x) / 2.0;
+        let existing_worlds = self.world_list.get_all_values_slice();
+        let is_existing_world_selected = existing_worlds
+            .iter()
+            .any(|s| s == self.world_name_input.get_text());
+        let text = if is_existing_world_selected {
+            "Enter world"
+        } else {
+            "Create and enter world"
+        };
+
         let button_y = height * PLAY_BUTTON_Y_COEF;
-        draw_button(
-            Rect {
-                x: button_x,
-                y: button_y,
-                w: PLAY_BUTTON_SIZE.x,
-                h: PLAY_BUTTON_SIZE.y,
-            },
-            "Enter world",
+
+        draw_centered_autowidth_button(
+            button_y,
+            text,
             PLAY_BUTTON_FONT_SIZE,
             asset_manager,
             user_settings,
