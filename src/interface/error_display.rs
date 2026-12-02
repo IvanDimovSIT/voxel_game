@@ -1,9 +1,4 @@
-use macroquad::{
-    input::is_key_down,
-    math::vec2,
-    text::draw_text,
-    window::{clear_background, next_frame},
-};
+use macroquad::{input::is_key_down, math::vec2, text::draw_text, window::clear_background};
 
 use crate::{
     interface::style::{BACKGROUND_COLOR, TEXT_COLOR},
@@ -35,7 +30,7 @@ impl ErrorDisplay {
     }
 
     /// returns true if the game should exit
-    pub async fn next_frame(&mut self) -> bool {
+    pub fn next_frame(&mut self) -> bool {
         clear_background(BACKGROUND_COLOR);
 
         draw_text(
@@ -61,10 +56,7 @@ impl ErrorDisplay {
             draw_text(error, x, y, SMALL_FONT, TEXT_COLOR);
         }
 
-        let should_exit = is_key_down(macroquad::input::KeyCode::Escape);
-        next_frame().await;
-
-        should_exit
+        is_key_down(macroquad::input::KeyCode::Escape)
     }
 
     fn map_asset_error_to_text(asset_error: AssetError) -> String {

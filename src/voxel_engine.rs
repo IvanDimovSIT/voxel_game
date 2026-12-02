@@ -5,7 +5,6 @@ use macroquad::{
     math::Vec3,
     miniquad::window::screen_size,
     prelude::gl_use_default_material,
-    window::next_frame,
 };
 
 use crate::{
@@ -360,7 +359,7 @@ impl VoxelEngine {
     }
 
     /// draws the current frame, return the new context if changed
-    pub async fn draw_scene(&mut self, raycast_result: RaycastResult) -> Option<GameState> {
+    pub fn draw_scene(&mut self, raycast_result: RaycastResult) -> Option<GameState> {
         let (width, height) = screen_size();
         let camera = self.create_3d_camera();
         self.draw_background(&camera);
@@ -400,17 +399,14 @@ impl VoxelEngine {
         }
 
         // draw ui elements over 3D scene
-        let menu_result = self.draw_ui_layer(
+        self.draw_ui_layer(
             width,
             height,
             &camera,
             raycast_result,
             rendered,
             creatures_drawn,
-        );
-
-        next_frame().await;
-        menu_result
+        )
     }
 
     fn draw_background(&self, camera: &Camera3D) {

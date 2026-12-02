@@ -5,7 +5,7 @@ use std::{
 
 use macroquad::{
     camera::{Camera3D, set_camera},
-    math::{Vec3, vec3},
+    math::Vec3,
     models::{Mesh, draw_mesh},
     prelude::debug,
 };
@@ -13,12 +13,14 @@ use rayon::iter::{IntoParallelRefIterator, ParallelIterator};
 
 use crate::{
     graphics::{
-        height_map::HeightMap, shader_manager::SHADER_MANAGER_INSTANCE,
+        height_map::HeightMap,
+        shader_manager::SHADER_MANAGER_INSTANCE,
+        voxel_culling::{calculate_area_render_distance, is_area_visible, is_voxel_visible},
         voxel_shader::VoxelUniformParams,
     },
     model::{
         area::{AREA_HEIGHT, AREA_SIZE, Area},
-        location::{AreaLocation, InternalLocation, LOCATION_OFFSET, Location},
+        location::{AreaLocation, InternalLocation, Location},
         player_info::{PlayerInfo, PlayerWaterStatus},
         user_settings::UserSettings,
         voxel::{MAX_VOXEL_VARIANTS, Voxel},
@@ -31,11 +33,6 @@ use crate::{
 };
 
 use super::mesh_generator::{FaceDirection, MeshGenerator};
-
-const AREA_RENDER_THRESHOLD: f32 = 0.35;
-const LOOK_DOWN_RENDER_MULTIPLIER: f32 = 0.5;
-const VOXEL_RENDER_THRESHOLD: f32 = 0.71;
-const VOXEL_PROXIMITY_THRESHOLD: f32 = 5.5;
 
 const BACKLOG_THRESHOLD: usize = 100;
 const AREAS_TO_LOAD_PER_FRAME: usize = 2;
@@ -204,12 +201,10 @@ impl Renderer {
     ) {
         debug_assert!((mesh.is_none() && face_count == 0) || (mesh.is_some() && face_count >= 1));
 
-        let mut area = self.meshes.get_mut(&area_location);
-        if area.is_none() {
-            self.meshes.insert(area_location, RenderArea::new_empty());
-            area = self.meshes.get_mut(&area_location);
-        }
-        let area = area.unwrap();
+        let area = self
+            .meshes
+            .entry(area_location)
+            .or_insert_with(RenderArea::new_empty);
 
         if let Some(some_mesh) = mesh {
             area.insert(location, (face_count as u8, voxel, some_mesh));
@@ -300,30 +295,6 @@ impl Renderer {
                 self.update_meshes_for_voxel(world, location, voxel, Some(area));
             }
         });
-    }
-
-    fn is_area_visible(
-        area_location: AreaLocation,
-        camera: &Camera3D,
-        look: Vec3,
-        render_distance: f32,
-    ) -> bool {
-        let area_middle = [
-            (area_location.x * AREA_SIZE + AREA_SIZE / 2) as i32 - LOCATION_OFFSET,
-            (area_location.y * AREA_SIZE + AREA_SIZE / 2) as i32 - LOCATION_OFFSET,
-        ];
-        let area_vec = vec3(
-            area_middle[0] as f32,
-            area_middle[1] as f32,
-            camera.target.z,
-        );
-        if camera.position.distance(area_vec) <= render_distance {
-            return true;
-        }
-
-        let area_look = (area_vec - camera.position).normalize_or_zero();
-
-        area_look.dot(look) >= AREA_RENDER_THRESHOLD
     }
 
     /// returns an iterator of the voxel meshes to be rendered in an optimised order
@@ -488,13 +459,11 @@ impl Renderer {
         look: Vec3,
         render_size: u32,
     ) -> Vec<(&AreaLocation, &RenderArea)> {
-        let area_render_distance = Self::calculate_area_render_distance(look, render_size);
+        let area_render_distance = calculate_area_render_distance(look, render_size);
 
         self.meshes
             .iter()
-            .filter(|(area, _meshes)| {
-                Self::is_area_visible(**area, camera, look, area_render_distance)
-            })
+            .filter(|(area, _meshes)| is_area_visible(**area, camera, look, area_render_distance))
             .collect()
     }
 
@@ -514,47 +483,8 @@ impl Renderer {
             .filter(|(location, (_face_count, voxel, _mesh))| {
                 !(player_info.water_status == PlayerWaterStatus::FullyInWater
                     && Voxel::WATER.contains(voxel))
-                    && Self::is_voxel_visible(location, look, camera_position, render_distance)
+                    && is_voxel_visible(location, look, camera_position, render_distance)
             })
             .collect()
-    }
-
-    /// calculates the area render distance based on the camera look direction
-    fn calculate_area_render_distance(look: Vec3, render_size: u32) -> f32 {
-        const DOWN: Vec3 = vec3(0.0, 0.0, 1.0);
-        let dot_product = look.dot(DOWN).abs();
-        // 1 - (1 - dot_product)^2
-        let dot_product_smooth = 1.0 - (1.0 - dot_product) * (1.0 - dot_product);
-        let render_distance = dot_product_smooth * (AREA_SIZE * render_size) as f32;
-
-        (render_distance * LOOK_DOWN_RENDER_MULTIPLIER).max(AREA_SIZE as f32)
-    }
-
-    /// checks if the voxel is visible from the camera position
-    fn is_voxel_visible(
-        internal_location: &InternalLocation,
-        look: Vec3,
-        camera_position: Vec3,
-        max_distance: f32,
-    ) -> bool {
-        let voxel_location: Vec3 = Location::from(*internal_location).into();
-        let direction_to_voxel = voxel_location - camera_position;
-
-        let is_in_proximiity = direction_to_voxel.x.abs() <= VOXEL_PROXIMITY_THRESHOLD
-            && direction_to_voxel.y.abs() <= VOXEL_PROXIMITY_THRESHOLD
-            && direction_to_voxel.z.abs() <= VOXEL_PROXIMITY_THRESHOLD;
-        if is_in_proximiity {
-            return true;
-        }
-
-        let distance_to_voxel = direction_to_voxel.length();
-        if distance_to_voxel > max_distance {
-            return false;
-        }
-
-        let dot_product = direction_to_voxel.dot(look);
-
-        // look . direction_to_voxel > VT * |direction_to_voxel|
-        dot_product > VOXEL_RENDER_THRESHOLD * distance_to_voxel
     }
 }

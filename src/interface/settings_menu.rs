@@ -4,7 +4,6 @@ use macroquad::{
     math::Rect,
     miniquad::window::{screen_size, set_fullscreen},
     text::Font,
-    window::next_frame,
 };
 
 use crate::{
@@ -47,7 +46,7 @@ pub struct SettingsContext;
 
 impl SettingsContext {
     /// returns the new screen
-    pub async fn draw(
+    pub fn draw(
         &mut self,
         asset_manager: &AssetManager,
         user_settings: &mut UserSettings,
@@ -66,7 +65,6 @@ impl SettingsContext {
         draw_version_number(height, &asset_manager.font);
 
         let should_exit = draw_back_button(asset_manager, user_settings) || exit_focus();
-        next_frame().await;
 
         if should_exit {
             write_user_settings(user_settings);

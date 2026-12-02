@@ -4,7 +4,6 @@ use macroquad::{
     math::{Rect, Vec2, vec2},
     miniquad::window::screen_size,
     text::Font,
-    window::next_frame,
 };
 
 use crate::{
@@ -46,7 +45,7 @@ impl TitleScreenContext {
         Self { should_exit: false }
     }
 
-    pub async fn draw(
+    pub fn draw(
         &mut self,
         asset_manager: &AssetManager,
         user_settings: &UserSettings,
@@ -62,7 +61,6 @@ impl TitleScreenContext {
             Self::draw_help_button(width, height, asset_manager, user_settings);
         self.should_exit = Self::draw_exit_button(width, height, asset_manager, user_settings);
         draw_version_number(height, &asset_manager.font);
-        next_frame().await;
 
         if should_enter_settings {
             InterfaceScreen::Settings(SettingsContext)

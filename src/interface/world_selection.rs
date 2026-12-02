@@ -8,7 +8,6 @@ use macroquad::{
     miniquad::window::screen_size,
     prelude::info,
     text::{Font, measure_text},
-    window::next_frame,
 };
 
 use crate::{
@@ -88,7 +87,7 @@ impl WorldSelectionContext {
         }
     }
 
-    pub async fn draw(
+    pub fn draw(
         &mut self,
         asset_manager: &AssetManager,
         user_settings: &UserSettings,
@@ -108,8 +107,6 @@ impl WorldSelectionContext {
 
         self.draw_notification_text(width, height, &asset_manager.font);
         draw_version_number(height, &asset_manager.font);
-
-        next_frame().await;
 
         if should_go_back {
             Some(InterfaceScreen::TitleScreen(TitleScreenContext::new()))

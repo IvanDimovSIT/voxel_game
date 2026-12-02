@@ -2,7 +2,7 @@
 
 use macroquad::{
     miniquad::{conf::Icon, window::set_fullscreen},
-    window::Conf,
+    window::{Conf, next_frame},
 };
 
 use crate::{
@@ -56,5 +56,7 @@ async fn main() {
         Err(errors) => GameState::error(errors),
     };
 
-    while state.process_next_frame().await {}
+    while state.process_next_frame() {
+        next_frame().await;
+    }
 }

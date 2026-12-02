@@ -32,15 +32,15 @@ impl GameState {
     }
 
     /// returns false if the game should exit
-    pub async fn process_next_frame(&mut self) -> bool {
+    pub fn process_next_frame(&mut self) -> bool {
         match self {
             GameState::Running { voxel_engine } => {
-                if let Some(new_state) = Self::handle_running_state(voxel_engine).await {
+                if let Some(new_state) = Self::handle_running_state(voxel_engine) {
                     *self = new_state;
                 }
             }
             GameState::Menu { context } => {
-                if let Some(new_state) = Self::handle_menu_state(context).await {
+                if let Some(new_state) = Self::handle_menu_state(context) {
                     *self = new_state;
                 }
             }
@@ -49,7 +49,7 @@ impl GameState {
                 return false;
             }
             GameState::Error { display } => {
-                if display.next_frame().await {
+                if display.next_frame() {
                     *self = GameState::Exit;
                 }
             }
@@ -58,22 +58,22 @@ impl GameState {
         true
     }
 
-    async fn handle_running_state(voxel_engine: &mut VoxelEngine) -> Option<GameState> {
+    fn handle_running_state(voxel_engine: &mut VoxelEngine) -> Option<GameState> {
         let delta = get_frame_time().min(0.1);
         let raycast_result = voxel_engine.process_input(delta);
         voxel_engine.update_loaded_areas();
         voxel_engine.update_processes(delta);
-        voxel_engine.draw_scene(raycast_result).await
+        voxel_engine.draw_scene(raycast_result)
     }
 
-    async fn handle_menu_state(context: &mut InterfaceContext) -> Option<GameState> {
+    fn handle_menu_state(context: &mut InterfaceContext) -> Option<GameState> {
         if let Some(mut voxel_engine) = context.enter_game() {
             voxel_engine.load_world();
             Some(GameState::Running { voxel_engine })
         } else if context.should_exit() {
             Some(GameState::Exit)
         } else {
-            context.draw().await;
+            context.draw();
             None
         }
     }

@@ -4,7 +4,6 @@ use macroquad::{
     miniquad::window::screen_size,
     text::Font,
     texture::{DrawTextureParams, Texture2D, draw_texture_ex},
-    window::next_frame,
 };
 
 use crate::{
@@ -47,7 +46,7 @@ impl HelpMenuContext {
     }
 
     /// returns the new screen if changed
-    pub async fn draw(
+    pub fn draw(
         &mut self,
         asset_manager: &AssetManager,
         user_settings: &UserSettings,
@@ -59,8 +58,6 @@ impl HelpMenuContext {
         Self::draw_help_title(width, height, &asset_manager.font);
         Self::draw_help_text(width, height, asset_manager);
         let should_go_back = draw_back_button(asset_manager, user_settings) || exit_focus();
-
-        next_frame().await;
 
         if should_go_back {
             Some(InterfaceScreen::TitleScreen(TitleScreenContext::new()))

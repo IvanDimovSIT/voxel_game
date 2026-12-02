@@ -40,34 +40,30 @@ impl InterfaceContext {
         }
     }
 
-    pub async fn draw(&mut self) {
+    pub fn draw(&mut self) {
         match &mut self.current_screen {
             InterfaceScreen::WorldSelection(world_selection_context) => {
-                let new_screen = world_selection_context
-                    .draw(&self.asset_manager, &self.user_settings)
-                    .await;
+                let new_screen =
+                    world_selection_context.draw(&self.asset_manager, &self.user_settings);
 
                 if let Some(screen) = new_screen {
                     self.current_screen = screen;
                 }
             }
             InterfaceScreen::TitleScreen(title_screen_context) => {
-                let new_screen = title_screen_context
-                    .draw(&self.asset_manager, &self.user_settings)
-                    .await;
+                let new_screen =
+                    title_screen_context.draw(&self.asset_manager, &self.user_settings);
 
                 self.current_screen = new_screen;
             }
             InterfaceScreen::Settings(settings_context) => {
-                let new_screen = settings_context
-                    .draw(&self.asset_manager, &mut self.user_settings)
-                    .await;
+                let new_screen =
+                    settings_context.draw(&self.asset_manager, &mut self.user_settings);
                 self.current_screen = new_screen;
             }
             InterfaceScreen::Help(help_menu_context) => {
-                if let Some(new_screen) = help_menu_context
-                    .draw(&self.asset_manager, &self.user_settings)
-                    .await
+                if let Some(new_screen) =
+                    help_menu_context.draw(&self.asset_manager, &self.user_settings)
                 {
                     self.current_screen = new_screen;
                 }
