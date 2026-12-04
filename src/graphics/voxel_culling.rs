@@ -70,7 +70,8 @@ pub fn calculate_area_render_distance(look: Vec3, render_size: u32) -> f32 {
     const DOWN: Vec3 = vec3(0.0, 0.0, 1.0);
     let dot_product = look.dot(DOWN).abs();
     // 1 - (1 - dot_product)^2
-    let dot_product_smooth = 1.0 - (1.0 - dot_product) * (1.0 - dot_product);
+    let reverse_dot_product = 1.0 - dot_product;
+    let dot_product_smooth = 1.0 - reverse_dot_product * reverse_dot_product;
     let render_distance = dot_product_smooth * (AREA_SIZE * render_size) as f32;
 
     (render_distance * LOOK_DOWN_RENDER_MULTIPLIER).max(AREA_SIZE as f32)

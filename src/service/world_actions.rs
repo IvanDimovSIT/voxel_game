@@ -34,7 +34,7 @@ use crate::{
 pub fn place_voxel(
     location: Location,
     voxel: Voxel,
-    player_info: &PlayerInfo,
+    player_info: &mut PlayerInfo,
     world: &mut World,
     renderer: &mut Renderer,
     voxel_simulator: &mut VoxelSimulator,
@@ -53,6 +53,7 @@ pub fn place_voxel(
     world.set(location, voxel);
     renderer.update_location(world, location);
     voxel_simulator.update_location(location, world, renderer);
+    player_info.start_action_animation();
 
     true
 }
@@ -60,6 +61,7 @@ pub fn place_voxel(
 pub fn replace_voxel(
     location: Location,
     voxel: Voxel,
+    player_info: &mut PlayerInfo,
     world: &mut World,
     renderer: &mut Renderer,
     voxel_simulator: &mut VoxelSimulator,
@@ -74,6 +76,7 @@ pub fn replace_voxel(
     world.set(location, voxel);
     renderer.update_location(world, location);
     voxel_simulator.update_location(location, world, renderer);
+    player_info.start_action_animation();
 
     Some(to_be_replaced)
 }
@@ -86,6 +89,7 @@ pub enum DestroyActionEvent {
 
 pub fn destroy_voxel(
     location: Location,
+    player_info: &mut PlayerInfo,
     world: &mut World,
     renderer: &mut Renderer,
     voxel_simulator: &mut VoxelSimulator,
@@ -99,6 +103,7 @@ pub fn destroy_voxel(
     world.set(location, Voxel::None);
     renderer.update_location(world, location);
     voxel_simulator.update_location(location, world, renderer);
+    player_info.start_action_animation();
 
     if voxel == Voxel::Bomb {
         DestroyActionEvent::StartBomb(location)

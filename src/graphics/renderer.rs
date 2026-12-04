@@ -20,6 +20,7 @@ use crate::{
     },
     model::{
         area::{AREA_HEIGHT, AREA_SIZE, Area},
+        inventory::ItemType,
         location::{AreaLocation, InternalLocation, Location},
         player_info::{PlayerInfo, PlayerWaterStatus},
         user_settings::UserSettings,
@@ -401,7 +402,22 @@ impl Renderer {
             draw_mesh(mesh);
         }
 
+        if !should_show_map {
+            self.draw_held_voxel(player_info, look);
+        }
+
         (visible_areas.len(), faces_visible)
+    }
+
+    fn draw_held_voxel(&self, player_info: &PlayerInfo, look: Vec3) {
+        if let Some(item) = player_info.get_held_item()
+            && let ItemType::Voxel(voxel) = item.item_type
+        {
+            let held_voxel_mesh =
+                self.mesh_generator
+                    .generate_mesh_for_held_voxel(voxel, player_info, look);
+            draw_mesh(&held_voxel_mesh);
+        }
     }
 
     pub fn get_voxel_face_count(&self) -> usize {

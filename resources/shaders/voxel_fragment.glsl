@@ -57,7 +57,7 @@ float calculateDiffuseLight(vec3 normal, float shadowedLightLevel) {
     float diffuse = max(dot(normal, lightDir), 0.0);
 
     bool shouldDrawDropShadow = showDropShadow == 1 &&
-        facePosition.z > 0.0 &&
+        facePosition.z > 0.9 &&
         distance(vec2(0.0, 0.0), vec2(facePosition.x, facePosition.y)) < dropShadowRadius;
     if (shouldDrawDropShadow) {
         diffuse = dropShadowLight * shadowedLightLevel;

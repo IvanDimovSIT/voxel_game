@@ -22,7 +22,7 @@ use crate::{
     service::{
         activity_timer::ActivityTimer, camera_controller::CameraController, world_time::WorldTime,
     },
-    utils::{arr_to_vec3, vec3_to_arr},
+    utils::{arr_to_vec3, mix, vec3_to_arr},
 };
 
 pub const SKY_BRIGHT_COLOR: Color = Color::new(0.75, 0.96, 1.0, 1.0);
@@ -70,12 +70,11 @@ impl Sky {
     }
 
     pub fn draw_sky(&self, world_time: &WorldTime, rain_system: &RainSystem, camera: &Camera3D) {
-        let light_level = world_time.get_light_level(rain_system.get_light_level_modifier());
-        let dark_level = 1.0 - light_level;
+        let light_level: f32 = world_time.get_light_level(rain_system.get_light_level_modifier());
         let sky_color = Color::new(
-            SKY_BRIGHT_COLOR.r * light_level + SKY_DARK_COLOR.r * dark_level,
-            SKY_BRIGHT_COLOR.g * light_level + SKY_DARK_COLOR.g * dark_level,
-            SKY_BRIGHT_COLOR.b * light_level + SKY_DARK_COLOR.b * dark_level,
+            mix(SKY_BRIGHT_COLOR.r, SKY_DARK_COLOR.r, light_level),
+            mix(SKY_BRIGHT_COLOR.g, SKY_DARK_COLOR.g, light_level),
+            mix(SKY_BRIGHT_COLOR.b, SKY_DARK_COLOR.b, light_level),
             1.0,
         );
         clear_background(sky_color);

@@ -3,7 +3,7 @@ use macroquad::math::Vec3;
 
 use crate::{
     graphics::ui_display::ItemHotbar,
-    model::inventory::Inventory,
+    model::inventory::{Inventory, Item},
     service::{activity_timer::ActivityTimer, camera_controller::CameraController},
     utils::{arr_to_vec3, vec3_to_arr},
 };
@@ -17,6 +17,8 @@ pub struct PlayerInfo {
     pub destroy_progress: ActivityTimer,
     pub place_progress: ActivityTimer,
     pub replace_progress: ActivityTimer,
+    /// value range: 0.0..=1.0
+    pub action_animation_progress: f32,
     pub inventory: Inventory,
     pub camera_controller: CameraController,
     pub voxel_selector: ItemHotbar,
@@ -40,7 +42,23 @@ impl PlayerInfo {
             destroy_progress: ActivityTimer::new(0.0, DESTROY_VOXEL_DELAY),
             place_progress: ActivityTimer::new(0.0, PLACE_VOXEL_DELAY),
             replace_progress: ActivityTimer::new(0.0, REPLACE_VOXEL_DELAY),
+            action_animation_progress: 0.0,
         }
+    }
+
+    pub fn start_action_animation(&mut self) {
+        self.action_animation_progress = 1.0;
+    }
+
+    pub fn update(&mut self, delta: f32) {
+        const ANIMATION_SPEED: f32 = 4.0;
+        self.action_animation_progress -= ANIMATION_SPEED * delta;
+        self.action_animation_progress = self.action_animation_progress.max(0.0);
+    }
+
+    pub fn get_held_item(&self) -> Option<Item> {
+        let selected_index = self.voxel_selector.get_selected_index();
+        self.inventory.selected[selected_index]
     }
 
     pub fn create_dto(&self) -> PlayerInfoDTO {
@@ -77,6 +95,7 @@ impl From<PlayerInfoDTO> for PlayerInfo {
             destroy_progress: ActivityTimer::new(0.0, DESTROY_VOXEL_DELAY),
             place_progress: ActivityTimer::new(0.0, PLACE_VOXEL_DELAY),
             replace_progress: ActivityTimer::new(0.0, REPLACE_VOXEL_DELAY),
+            action_animation_progress: 0.0,
         }
     }
 }

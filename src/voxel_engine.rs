@@ -312,6 +312,11 @@ impl VoxelEngine {
             &mut self.world,
             &self.user_settings,
         );
+        self.update_player(delta);
+    }
+
+    fn update_player(&mut self, delta: f32) {
+        self.player_info.update(delta);
         update_player_in_water(&mut self.player_info, &mut self.world);
     }
 
@@ -601,8 +606,7 @@ impl VoxelEngine {
 
     fn try_place_voxel(&mut self, raycast_result: RaycastResult) {
         let selected_index = self.player_info.voxel_selector.get_selected_index();
-        let selected_item = if let Some(item) = self.player_info.inventory.selected[selected_index]
-        {
+        let selected_item = if let Some(item) = self.player_info.get_held_item() {
             item
         } else {
             return;
@@ -618,7 +622,7 @@ impl VoxelEngine {
                     let has_placed = place_voxel(
                         last_empty,
                         voxel,
-                        &self.player_info,
+                        &mut self.player_info,
                         &mut self.world,
                         &mut self.renderer,
                         &mut self.voxel_simulator,
@@ -665,6 +669,7 @@ impl VoxelEngine {
             } => {
                 let destroy_event = destroy_voxel(
                     first_non_empty,
+                    &mut self.player_info,
                     &mut self.world,
                     &mut self.renderer,
                     &mut self.voxel_simulator,
@@ -698,7 +703,7 @@ impl VoxelEngine {
 
     fn try_replace_voxel(&mut self, raycast_result: RaycastResult) {
         let index = self.player_info.voxel_selector.get_selected_index();
-        let selected_item = if let Some(item) = self.player_info.inventory.selected[index] {
+        let selected_item = if let Some(item) = self.player_info.get_held_item() {
             item
         } else {
             return;
@@ -713,6 +718,7 @@ impl VoxelEngine {
                     let maybe_replaced = replace_voxel(
                         first_non_empty,
                         voxel,
+                        &mut self.player_info,
                         &mut self.world,
                         &mut self.renderer,
                         &mut self.voxel_simulator,

@@ -1,5 +1,5 @@
 use std::{
-    f32::consts::{FRAC_PI_2, TAU},
+    f32::consts::{FRAC_PI_2, PI, TAU},
     rc::Rc,
 };
 
@@ -14,9 +14,11 @@ use crate::{
     graphics::mesh_transformer,
     model::{
         location::{InternalLocation, Location},
+        player_info::PlayerInfo,
         voxel::Voxel,
     },
     service::asset_manager::AssetManager,
+    utils::mix,
 };
 
 use super::texture_manager::TextureManager;
@@ -155,6 +157,47 @@ impl MeshGenerator {
             indices,
             texture: Some(self.asset_manager.texture_manager.get(voxel)),
         }
+    }
+
+    pub fn generate_mesh_for_held_voxel(
+        &self,
+        voxel: Voxel,
+        player_info: &PlayerInfo,
+        player_look: Vec3,
+    ) -> Mesh {
+        const SCALE_COEF: f32 = 0.2;
+        const OFFSET_DOWN: f32 = 0.2;
+        const MIN_DIST_COEF: f32 = 0.4;
+        const MAX_DIST_COEF: f32 = 0.55;
+        const RIGHT_OFFSET_COEF: f32 = 0.2;
+        const ROTATION: f32 = PI / 3.0;
+        let animation_progress = player_info.action_animation_progress;
+        let forward_offset = player_look * mix(MIN_DIST_COEF, MAX_DIST_COEF, animation_progress);
+        let player_pos: Vec3 = player_info.camera_controller.get_position();
+        let mut voxel_pos = player_pos
+            + forward_offset
+            + (player_info.camera_controller.get_right_direction() * RIGHT_OFFSET_COEF);
+        voxel_pos.z += OFFSET_DOWN;
+
+        let vertices = Self::create_vertices_for_all_sides(voxel, voxel_pos).collect();
+        let indices = Self::create_indeicies_for_all_sides();
+
+        let mut voxel_mesh = Mesh {
+            vertices,
+            indices,
+            texture: Some(self.asset_manager.texture_manager.get(voxel)),
+        };
+
+        mesh_transformer::scale_mesh(&mut voxel_mesh, voxel_pos, SCALE_COEF);
+        let angle = (ROTATION + player_info.camera_controller.yaw).rem_euclid(TAU);
+        mesh_transformer::rotate_around_z_with_direction(
+            &mut voxel_mesh,
+            &mut vec3(1.0, 0.0, 0.0),
+            voxel_pos,
+            angle,
+        );
+
+        voxel_mesh
     }
 
     pub fn generate_mesh_for_particle(&self, voxel: Voxel, position: Vec3) -> Mesh {

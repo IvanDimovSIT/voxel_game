@@ -4,6 +4,13 @@ use macroquad::math::{Vec3, vec3};
 
 use crate::model::{area::AREA_HEIGHT, location::Location};
 
+#[inline]
+pub fn mix(a: f32, b: f32, mix_factor: f32) -> f32 {
+    debug_assert!(mix_factor >= 0.0);
+    debug_assert!(mix_factor <= 1.0);
+    a * mix_factor + b * (1.0 - mix_factor)
+}
+
 pub fn vector_to_location(vec3: Vec3) -> Location {
     let x = vec3.x.round() as i32;
     let y = vec3.y.round() as i32;
@@ -161,5 +168,12 @@ mod tests {
         use_str_buffer(|buff| {
             assert!(buff.is_empty());
         });
+    }
+
+    #[test]
+    fn test_mix() {
+        assert_eq!(160.0, mix(200.0, 100.0, 0.6));
+        assert_eq!(140.0, mix(100.0, 200.0, 0.6));
+        assert_eq!(-200.0, mix(-400.0, 400.0, 0.75));
     }
 }
