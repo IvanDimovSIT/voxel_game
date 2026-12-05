@@ -13,6 +13,7 @@ use macroquad::{
 use crate::{
     graphics::mesh_transformer,
     model::{
+        item_id::ItemId,
         location::{InternalLocation, Location},
         player_info::PlayerInfo,
         voxel::Voxel,
@@ -166,19 +167,8 @@ impl MeshGenerator {
         player_look: Vec3,
     ) -> Mesh {
         const SCALE_COEF: f32 = 0.2;
-        const OFFSET_DOWN: f32 = 0.2;
-        const MIN_DIST_COEF: f32 = 0.4;
-        const MAX_DIST_COEF: f32 = 0.55;
-        const RIGHT_OFFSET_COEF: f32 = 0.2;
         const ROTATION: f32 = PI / 3.0;
-        let animation_progress = player_info.action_animation_progress;
-        let forward_offset = player_look * mix(MIN_DIST_COEF, MAX_DIST_COEF, animation_progress);
-        let player_pos: Vec3 = player_info.camera_controller.get_position();
-        let mut voxel_pos = player_pos
-            + forward_offset
-            + (player_info.camera_controller.get_right_direction() * RIGHT_OFFSET_COEF);
-        voxel_pos.z += OFFSET_DOWN;
-
+        let voxel_pos = Self::calculate_held_item_position(player_info, player_look);
         let vertices = Self::create_vertices_for_all_sides(voxel, voxel_pos).collect();
         let indices = Self::create_indeicies_for_all_sides();
 
@@ -198,6 +188,43 @@ impl MeshGenerator {
         );
 
         voxel_mesh
+    }
+
+    pub fn generate_mesh_for_held_item(
+        &self,
+        item_id: ItemId,
+        player_info: &PlayerInfo,
+        player_look: Vec3,
+    ) -> Mesh {
+        const SCALE_COEF: f32 = 0.2;
+        let held_item_pos = Self::calculate_held_item_position(player_info, player_look);
+        let player_pos = player_info.camera_controller.get_position();
+
+        let mut item_mesh = Self::generate_quad_mesh(SCALE_COEF);
+        item_mesh.texture = Some(self.asset_manager.texture_manager.get_item_texture(item_id));
+
+        mesh_transformer::move_mesh(&mut item_mesh, held_item_pos);
+        mesh_transformer::rotate_towards_keep_up(&mut item_mesh, held_item_pos, player_pos);
+
+        item_mesh
+    }
+
+    fn calculate_held_item_position(player_info: &PlayerInfo, player_look: Vec3) -> Vec3 {
+        const HELD_OFFSET_DOWN: f32 = 0.2;
+        const HELD_MIN_DIST_COEF: f32 = 0.4;
+        const HELD_MAX_DIST_COEF: f32 = 0.55;
+        const HELD_RIGHT_OFFSET_COEF: f32 = 0.2;
+
+        let animation_progress = player_info.action_animation_progress;
+        let forward_offset =
+            player_look * mix(HELD_MIN_DIST_COEF, HELD_MAX_DIST_COEF, animation_progress);
+        let player_pos = player_info.camera_controller.get_position();
+        let mut held_pos = player_pos
+            + forward_offset
+            + player_info.camera_controller.get_right_direction() * HELD_RIGHT_OFFSET_COEF;
+        held_pos.z += HELD_OFFSET_DOWN;
+
+        held_pos
     }
 
     pub fn generate_mesh_for_particle(&self, voxel: Voxel, position: Vec3) -> Mesh {

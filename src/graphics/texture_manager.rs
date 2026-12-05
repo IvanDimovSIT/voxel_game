@@ -317,8 +317,12 @@ impl TextureManager {
     pub fn get_icon(&self, item: Item) -> Texture2D {
         match item.item_type {
             ItemType::Voxel(voxel) => self.get_voxel_icon(voxel),
-            ItemType::Item(item_id) => self.item_icons[item_id.index()].weak_clone(),
+            ItemType::Item(item_id) => self.get_item_texture(item_id),
         }
+    }
+
+    pub fn get_item_texture(&self, item_id: ItemId) -> Texture2D {
+        self.item_icons[item_id.index()].weak_clone()
     }
 
     /// returns the icon texture of the voxel, could be the same as the regular texture

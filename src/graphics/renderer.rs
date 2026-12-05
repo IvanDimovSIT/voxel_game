@@ -410,13 +410,19 @@ impl Renderer {
     }
 
     fn draw_held_voxel(&self, player_info: &PlayerInfo, look: Vec3) {
-        if let Some(item) = player_info.get_held_item()
-            && let ItemType::Voxel(voxel) = item.item_type
-        {
-            let held_voxel_mesh =
-                self.mesh_generator
-                    .generate_mesh_for_held_voxel(voxel, player_info, look);
-            draw_mesh(&held_voxel_mesh);
+        if let Some(item) = player_info.get_held_item() {
+            let mesh = match item.item_type {
+                ItemType::Voxel(voxel) => {
+                    self.mesh_generator
+                        .generate_mesh_for_held_voxel(voxel, player_info, look)
+                }
+                ItemType::Item(item_id) => {
+                    self.mesh_generator
+                        .generate_mesh_for_held_item(item_id, player_info, look)
+                }
+            };
+
+            draw_mesh(&mesh);
         }
     }
 

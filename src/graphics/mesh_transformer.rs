@@ -1,6 +1,11 @@
 use std::f32::{self, consts::PI, consts::TAU};
 
-use macroquad::{math::Vec3, models::Mesh};
+use macroquad::{
+    math::{Vec3, vec3},
+    models::Mesh,
+};
+
+const WORLD_UP: Vec3 = vec3(0.0, 0.0, -1.0);
 
 /// rotates a mesh and it's direction around z, angle must be in range (0.0 .. TAU)
 pub fn rotate_around_z_with_direction(
@@ -123,6 +128,26 @@ pub fn scale_mesh(mesh: &mut Mesh, mesh_origin: Vec3, amount: f32) {
         v.position -= mesh_origin;
         v.position *= amount;
         v.position += mesh_origin;
+    }
+}
+
+pub fn rotate_towards_keep_up(mesh: &mut Mesh, mesh_origin: Vec3, towards: Vec3) {
+    let normal = (towards - mesh_origin).normalize_or_zero();
+    if normal.length_squared() <= f32::EPSILON {
+        return;
+    }
+
+    let mut right = WORLD_UP.cross(normal);
+    if right.length_squared() <= f32::EPSILON {
+        right = Vec3::X;
+    }
+    let right = right.normalize();
+
+    let up = normal.cross(right);
+
+    for v in &mut mesh.vertices {
+        let r = v.position - mesh_origin;
+        v.position = mesh_origin + right * r.x + up * r.y + normal * r.z;
     }
 }
 
@@ -260,6 +285,23 @@ mod tests {
         let origin = Vec3::ZERO;
 
         test_scale(mesh, mesh_copy, scale, origin);
+    }
+
+    #[test]
+    fn test_rotate_towards_keep_up() {
+        let mut mesh = MeshGenerator::generate_quad_mesh(1.0);
+        let mesh_copy = MeshGenerator::generate_quad_mesh(1.0);
+        let origin = Vec3::ZERO;
+        let target = vec3(1.0, 1.0, 0.0);
+
+        rotate_towards_keep_up(&mut mesh, origin, target);
+
+        for (scaled, original) in mesh.vertices.iter().zip(mesh_copy.vertices.iter()) {
+            assert_eq!(scaled.normal, original.normal);
+            assert_eq!(scaled.color, original.color);
+            assert_eq!(scaled.uv, original.uv);
+            assert_ne!(scaled.position, original.position);
+        }
     }
 
     fn test_scale(mut mesh: Mesh, mesh_copy: Mesh, scale: f32, origin: Vec3) {
