@@ -90,6 +90,7 @@ pub struct RendererParams {
     pub world_light_level: f32,
     pub should_show_map: bool,
     pub explosion_positions: Vec<Vec3>,
+    pub held_light_position: Option<Vec3>,
 }
 
 pub struct Renderer {
@@ -344,7 +345,10 @@ impl Renderer {
         } else {
             height_map.get_empty_height_map()
         };
-        let lights = Self::prepare_lights(&visible_areas);
+        debug_assert!(
+            !renderer_params.should_show_map || renderer_params.held_light_position.is_none()
+        );
+        let lights = Self::prepare_lights(&visible_areas, renderer_params.held_light_position);
         let light_level = if renderer_params.should_show_map {
             WorldTime::MAX_LIGHT_LEVEL
         } else {
@@ -467,10 +471,18 @@ impl Renderer {
         &self.mesh_generator
     }
 
-    fn prepare_lights(render_areas: &[(&AreaLocation, &RenderArea)]) -> Vec<InternalLocation> {
-        render_areas
-            .iter()
-            .flat_map(|(_, area)| area.lights.iter().copied())
+    fn prepare_lights(
+        render_areas: &[(&AreaLocation, &RenderArea)],
+        held_light_position: Option<Vec3>,
+    ) -> Vec<Vec3> {
+        held_light_position
+            .into_iter()
+            .chain(
+                render_areas
+                    .iter()
+                    .flat_map(|(_, area)| area.lights.iter().copied())
+                    .map(Vec3::from),
+            )
             .collect()
     }
 

@@ -1,6 +1,6 @@
 use macroquad::{
     camera::Camera3D,
-    math::{Vec3, Vec4Swizzles, vec3},
+    math::{Vec3, Vec4Swizzles},
     miniquad::{BlendFactor, BlendState, BlendValue, Equation},
     prelude::{
         Comparison, Material, MaterialParams, PipelineParams, ShaderSource, UniformDesc,
@@ -11,10 +11,7 @@ use macroquad::{
 
 use crate::{
     graphics::sky::{SKY_BRIGHT_COLOR, SKY_DARK_COLOR},
-    model::{
-        area::AREA_SIZE,
-        location::{InternalLocation, Location},
-    },
+    model::area::AREA_SIZE,
 };
 
 // values from voxel shader
@@ -47,7 +44,7 @@ pub struct VoxelUniformParams<'a> {
     pub camera: &'a Camera3D,
     pub render_size: u32,
     pub light_level: f32,
-    pub lights: &'a [InternalLocation],
+    pub lights: &'a [Vec3],
     pub explosions: Vec<Vec3>,
     pub height_map: Texture2D,
     pub has_dynamic_lighting: bool,
@@ -173,24 +170,16 @@ impl VoxelShader {
         gl_use_material(&self.voxel_material);
     }
 
-    fn set_lights(&self, lights: &[InternalLocation], camera: &Camera3D) {
+    fn set_lights(&self, lights: &[Vec3], camera: &Camera3D) {
         let mut lights_array: [Vec3; MAX_LIGHTS] = [Vec3::ZERO; MAX_LIGHTS];
         let lights_count = lights.len().min(MAX_LIGHTS);
         let lights_iter = lights
             .iter()
-            .take(MAX_LIGHTS)
-            .map(|internal_location| {
-                let location: Location = (*internal_location).into();
-                vec3(
-                    location.x as f32 - camera.position.x,
-                    location.y as f32 - camera.position.y,
-                    location.z as f32 - camera.position.z,
-                )
-            })
-            .enumerate();
+            .map(|light_pos| *light_pos - camera.position)
+            .zip(lights_array.iter_mut());
 
-        for (i, light_position) in lights_iter {
-            lights_array[i] = light_position;
+        for (light_pos, shader_light_pos) in lights_iter {
+            *shader_light_pos = light_pos;
         }
 
         self.voxel_material

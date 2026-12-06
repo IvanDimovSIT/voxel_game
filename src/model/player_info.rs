@@ -3,9 +3,12 @@ use macroquad::math::Vec3;
 
 use crate::{
     graphics::ui_display::ItemHotbar,
-    model::inventory::{Inventory, Item},
+    model::{
+        inventory::{Inventory, Item, ItemType},
+        voxel::Voxel,
+    },
     service::{activity_timer::ActivityTimer, camera_controller::CameraController},
-    utils::{arr_to_vec3, vec3_to_arr},
+    utils::{arr_to_vec3, mix, vec3_to_arr},
 };
 
 const DESTROY_VOXEL_DELAY: f32 = 0.25;
@@ -43,6 +46,34 @@ impl PlayerInfo {
             place_progress: ActivityTimer::new(0.0, PLACE_VOXEL_DELAY),
             replace_progress: ActivityTimer::new(0.0, REPLACE_VOXEL_DELAY),
             action_animation_progress: 0.0,
+        }
+    }
+
+    pub fn calculate_held_item_position(&self, player_look: Vec3) -> Vec3 {
+        const HELD_OFFSET_DOWN: f32 = 0.2;
+        const HELD_MIN_DIST_COEF: f32 = 0.4;
+        const HELD_MAX_DIST_COEF: f32 = 0.55;
+        const HELD_RIGHT_OFFSET_COEF: f32 = 0.2;
+
+        let animation_progress = self.action_animation_progress;
+        let forward_offset =
+            player_look * mix(HELD_MIN_DIST_COEF, HELD_MAX_DIST_COEF, animation_progress);
+        let player_pos = self.camera_controller.get_position();
+        let mut held_pos = player_pos
+            + forward_offset
+            + self.camera_controller.get_right_direction() * HELD_RIGHT_OFFSET_COEF;
+        held_pos.z += HELD_OFFSET_DOWN;
+
+        held_pos
+    }
+
+    /// returns the position of the held light, if no item or a non light item is held, returns None
+    pub fn get_held_light_position(&self, look: Vec3) -> Option<Vec3> {
+        let item = self.get_held_item()?;
+        if matches!(item.item_type, ItemType::Voxel(Voxel::Lamp)) {
+            Some(self.calculate_held_item_position(look))
+        } else {
+            None
         }
     }
 

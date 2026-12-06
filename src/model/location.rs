@@ -58,6 +58,11 @@ impl From<Location> for Vec3 {
         vec3(val.x as f32, val.y as f32, val.z as f32)
     }
 }
+impl From<InternalLocation> for Vec3 {
+    fn from(val: InternalLocation) -> Self {
+        Self::from(Location::from(val))
+    }
+}
 
 impl From<Vec3> for Location {
     fn from(value: Vec3) -> Self {
