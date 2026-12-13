@@ -1,6 +1,9 @@
 use std::rc::Rc;
 
-use macroquad::math::{Vec3, vec3};
+use macroquad::{
+    math::{Vec3, vec3},
+    prelude::error,
+};
 
 use crate::{
     graphics::{
@@ -10,8 +13,11 @@ use crate::{
     interface::tutorial_messages::TutorialMessages,
     model::{
         area::AREA_HEIGHT,
+        inventory::ItemType,
+        item_id::ItemId,
         location::Location,
         player_info::{PlayerInfo, PlayerWaterStatus},
+        special_object::SpecialObject,
         voxel::Voxel,
         world::World,
     },
@@ -26,6 +32,7 @@ use crate::{
             player_physics::will_new_voxel_cause_collision, voxel_simulator::VoxelSimulator,
             water_simulator::WaterSimulator,
         },
+        raycast::RaycastResult,
         world_time::WorldTime,
     },
     utils::vector_to_location,
@@ -41,10 +48,13 @@ pub fn place_voxel(
     creature_manager: &CreatureManager,
 ) -> bool {
     debug_assert!(voxel != Voxel::None);
-    let unable_to_place_voxel = world.get(location).is_solid()
-        || will_new_voxel_cause_collision(player_info, location)
-        || voxel_simulator.location_is_empty(location)
-        || !creature_manager.check_can_place_voxel(location);
+    let unable_to_place_voxel = check_unable_to_place_voxel(
+        location,
+        player_info,
+        world,
+        voxel_simulator,
+        creature_manager,
+    );
 
     if unable_to_place_voxel {
         return false;
@@ -56,6 +66,19 @@ pub fn place_voxel(
     player_info.start_action_animation();
 
     true
+}
+
+fn check_unable_to_place_voxel(
+    location: Location,
+    player_info: &mut PlayerInfo,
+    world: &mut World,
+    voxel_simulator: &mut VoxelSimulator,
+    creature_manager: &CreatureManager,
+) -> bool {
+    world.get(location).is_solid()
+        || will_new_voxel_cause_collision(player_info, location)
+        || voxel_simulator.location_is_empty(location)
+        || !creature_manager.check_can_place_voxel(location)
 }
 
 pub fn replace_voxel(
@@ -234,4 +257,72 @@ pub fn put_player_on_ground(player_info: &mut PlayerInfo, world: &mut World) {
                 .set_position(bottom_position + vec3(0.0, 0.0, Voxel::SIZE));
         }
     }
+}
+
+pub fn place_special_object(
+    raycast_result: RaycastResult,
+    special_object_item: ItemId,
+    player_info: &mut PlayerInfo,
+    world: &mut World,
+    renderer: &mut Renderer,
+    voxel_simulator: &mut VoxelSimulator,
+    creature_manager: &CreatureManager,
+) {
+    if matches!(RaycastResult::NoneHit, raycast_result) {
+        return;
+    }
+
+    if let Some(held_item) = player_info.get_held_item()
+        && !matches!(held_item.item_type, ItemType::Item(special_object_item))
+    {
+        error!("ERROR: Trying to place special object when not matching held item");
+        return;
+    } else if player_info.get_held_item().is_none() {
+        error!("ERROR: Trying to place special object when not holding anything");
+        return;
+    }
+
+    let place_location = match raycast_result {
+        RaycastResult::Hit {
+            first_non_empty: _,
+            last_empty,
+        } => last_empty,
+        _ => unreachable!(),
+    };
+
+    let special_object = if let Some(obj) =
+        SpecialObject::create(place_location, special_object_item, player_info)
+    {
+        obj
+    } else {
+        error!("Failed to created special object");
+        return;
+    };
+
+    let special_object_locaions = special_object.locations();
+    let unable_to_place_special_object = special_object_locaions.iter().any(|location| {
+        check_unable_to_place_voxel(
+            *location,
+            player_info,
+            world,
+            voxel_simulator,
+            creature_manager,
+        )
+    });
+    if unable_to_place_special_object {
+        return;
+    }
+
+    world.add_special_object(special_object);
+    for location in special_object_locaions {
+        world.set(location, Voxel::SpecialObject);
+        // TODO: make renderer check for special objects at location?
+        renderer.update_location(world, location);
+        voxel_simulator.update_location(location, world, renderer);
+    }
+
+    player_info.start_action_animation();
+    player_info
+        .inventory
+        .reduce_selected_at(player_info.voxel_selector.get_selected_index());
 }

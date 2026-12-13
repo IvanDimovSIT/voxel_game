@@ -6,6 +6,7 @@ use crate::{
     model::{
         area::{AREA_HEIGHT, Area},
         location::AreaLocation,
+        special_object::{self, SpecialObject},
         voxel::Voxel,
     },
     service::persistence::world_persistence::{self, AreaLoader},
@@ -65,6 +66,13 @@ impl World {
             error!("Trying to read an unloaded area. Returning empty area.");
             &self.empty_area
         })
+    }
+
+    pub fn add_special_object(&mut self, special_object: SpecialObject) {
+        let area_location =
+            Self::convert_global_to_area_location(special_object.base_location.into());
+        let area = self.load_area(area_location);
+        area.add_special_object(special_object);
     }
 
     pub fn get_height(&mut self, location: impl Into<InternalLocation>) -> u8 {

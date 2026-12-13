@@ -37,10 +37,11 @@ pub enum Voxel {
     Bomb,
     ActiveBomb,
     Glass,
+    SpecialObject,
 }
 impl Voxel {
     /// voxels that are fully or partially transparent
-    pub const TRANSPARENT: [Self; 12] = [
+    pub const TRANSPARENT: [Self; 13] = [
         Self::None,
         Self::Glass,
         Self::WaterSource,
@@ -53,6 +54,7 @@ impl Voxel {
         Self::Water5,
         Self::Water6,
         Self::Ice,
+        Self::SpecialObject,
     ];
 
     /// voxels that can fall down
@@ -134,6 +136,7 @@ impl Voxel {
             Self::Ice => "Ice",
             Self::Bomb => "Bomb",
             Self::ActiveBomb => "Active Bomb",
+            Self::SpecialObject => "Special Object Placeholder",
         }
     }
 

@@ -131,7 +131,7 @@ impl Renderer {
     ) -> GeneratedMeshResult {
         let area_location = World::convert_global_to_area_location(global_location);
 
-        if voxel == Voxel::None {
+        if voxel == Voxel::None || voxel == Voxel::SpecialObject {
             return GeneratedMeshResult::new_empty(area_location);
         }
 

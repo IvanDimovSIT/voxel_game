@@ -60,8 +60,8 @@ use crate::{
         raycast::{RaycastResult, cast_ray},
         sound_manager::SoundId,
         world_actions::{
-            DestroyActionEvent, destroy_voxel, initialise_world_systems, place_voxel,
-            put_player_on_ground, replace_voxel, update_player_in_water,
+            DestroyActionEvent, destroy_voxel, initialise_world_systems, place_special_object,
+            place_voxel, put_player_on_ground, replace_voxel, update_player_in_water,
         },
         world_time::WorldTime,
     },
@@ -649,11 +649,11 @@ impl VoxelEngine {
                     self.tutorial_messages.show(TutorialMessage::Replacing);
                 }
             },
-            ItemType::Item(item_id) => self.handle_item(item_id),
+            ItemType::Item(item_id) => self.handle_item(raycast_result, item_id),
         }
     }
 
-    fn handle_item(&mut self, item_id: ItemId) {
+    fn handle_item(&mut self, raycast_result: RaycastResult, item_id: ItemId) {
         self.asset_manager
             .sound_manager
             .play_sound(SoundId::Click, &self.user_settings);
@@ -664,6 +664,15 @@ impl VoxelEngine {
             }
             ItemId::DayClock => self.world_time.set_day(),
             ItemId::NightClock => self.world_time.set_night(),
+            _ => place_special_object(
+                raycast_result,
+                item_id,
+                &mut self.player_info,
+                &mut self.world,
+                &mut self.renderer,
+                &mut self.voxel_simulator,
+                &self.creature_manager,
+            ),
         }
     }
 

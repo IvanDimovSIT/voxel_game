@@ -56,6 +56,7 @@ const MESH_TEXTURES: [(MeshId, &str); MeshId::VARIANTS] = [
     (MeshId::ButterflyUp, "butterfly_texture.png"),
     (MeshId::Penguin, "penguin_texture.png"),
     (MeshId::Explosion, "explosion_texture.png"),
+    (MeshId::Door, "door_texture.png"),
 ];
 const MAX_TEXTURE_COUNT: usize = MAX_VOXEL_VARIANTS;
 
@@ -83,10 +84,11 @@ const PLAIN_TEXTURES: [(PlainTextureId, &str, FilterMode); 8] = [
     ),
 ];
 
-const ITEM_ICON_TEXTURES: [(ItemId, &str); 3] = [
+const ITEM_ICON_TEXTURES: [(ItemId, &str); 4] = [
     (ItemId::Compass, "compass-item-icon.png"),
     (ItemId::DayClock, "day-clock-item-icon.png"),
     (ItemId::NightClock, "night-clock-item-icon.png"),
+    (ItemId::Door, "door-item-icon.png"),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

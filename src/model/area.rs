@@ -1,6 +1,12 @@
 use bincode::{Decode, Encode};
 
-use crate::{graphics::mesh_generator::MeshGenerator, model::location::AreaLocation};
+use crate::{
+    graphics::mesh_generator::MeshGenerator,
+    model::{
+        location::{AreaLocation, Location},
+        special_object::{self, SpecialObject},
+    },
+};
 
 use super::{location::InternalLocation, voxel::Voxel};
 
@@ -14,6 +20,7 @@ pub struct Area {
     area_location: AreaLocation,
     voxels: Box<[Voxel]>,
     max_height: Box<[u8]>,
+    special_objects: Vec<SpecialObject>,
 }
 impl Area {
     pub fn new(area_location: AreaLocation) -> Self {
@@ -23,7 +30,12 @@ impl Area {
             voxels: vec![Voxel::None; VOXELS_IN_AREA].into_boxed_slice(),
             max_height: vec![(AREA_HEIGHT - 1) as u8; (AREA_SIZE * AREA_SIZE) as usize]
                 .into_boxed_slice(),
+            special_objects: vec![],
         }
+    }
+
+    pub fn add_special_object(&mut self, special_object: SpecialObject) {
+        self.special_objects.push(special_object);
     }
 
     pub fn sample_height(&self, local_x: u32, local_y: u32) -> u8 {
@@ -98,6 +110,13 @@ impl Area {
 
     pub fn set(&mut self, local_location: InternalLocation, voxel: Voxel) {
         self.voxels[Self::convert_to_index(local_location)] = voxel;
+        // TODO: fix local_location, right now special objects use global locations
+        if let Some(index) = self.get_special_object_index_at(local_location) {
+            let special_object = self.special_objects.remove(index);
+            for loc in special_object.locations() {
+                self.set(loc.into(), Voxel::None);
+            }
+        }
 
         if voxel == Voxel::None || Voxel::TRANSPARENT.contains(&voxel) {
             self.set_column_height(local_location);
@@ -108,6 +127,21 @@ impl Area {
                 self.max_height[height_index] = local_location.z as u8;
             }
         }
+    }
+
+    fn get_special_object_index_at(&self, location: impl Into<Location>) -> Option<usize> {
+        let location = location.into();
+        for (index, special_object) in self.special_objects.iter().enumerate() {
+            let special_object_locations = special_object.locations();
+            let any_hit = special_object_locations
+                .iter()
+                .any(|so_loc| *so_loc == location);
+            if any_hit {
+                return Some(index);
+            }
+        }
+
+        None
     }
 
     pub fn get_area_location(&self) -> AreaLocation {
@@ -162,6 +196,7 @@ impl Area {
 #[derive(Debug, Encode, Decode)]
 pub struct AreaDTO {
     pub voxels: Box<[Voxel]>,
+    pub special_objects: Box<[SpecialObject]>,
 }
 impl AreaDTO {
     pub fn into_area(self, area_location: AreaLocation, has_changed: bool) -> Area {
@@ -170,6 +205,7 @@ impl AreaDTO {
             area_location,
             voxels: self.voxels,
             max_height: vec![255; (AREA_SIZE * AREA_SIZE) as usize].into_boxed_slice(),
+            special_objects: self.special_objects.into_vec(),
         };
         area.update_all_column_heights();
 
@@ -180,6 +216,7 @@ impl From<Area> for AreaDTO {
     fn from(value: Area) -> Self {
         Self {
             voxels: value.voxels,
+            special_objects: value.special_objects.into_boxed_slice(),
         }
     }
 }

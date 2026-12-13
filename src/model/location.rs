@@ -1,3 +1,5 @@
+use std::ops::{Add, AddAssign};
+
 use bincode::{Decode, Encode};
 use macroquad::math::{Vec3, vec3};
 
@@ -5,7 +7,7 @@ use crate::{model::world::World, utils::vector_to_location};
 
 pub const LOCATION_OFFSET: i32 = 1_000_000;
 
-#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, Encode, Decode)]
 pub struct Location {
     pub x: i32,
     pub y: i32,
@@ -50,6 +52,21 @@ impl From<InternalLocation> for Location {
             y: value.y as i32 - LOCATION_OFFSET,
             z: value.z as i32,
         }
+    }
+}
+impl Add for Location {
+    type Output = Self;
+    fn add(self, rhs: Self) -> Self::Output {
+        Self {
+            x: self.x + rhs.x,
+            y: self.y + rhs.y,
+            z: self.z + rhs.z,
+        }
+    }
+}
+impl AddAssign for Location {
+    fn add_assign(&mut self, rhs: Self) {
+        *self = *self + rhs;
     }
 }
 

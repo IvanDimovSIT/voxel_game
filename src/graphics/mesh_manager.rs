@@ -21,9 +21,10 @@ pub enum MeshId {
     ButterflyUp,
     Penguin,
     Explosion,
+    Door,
 }
 impl MeshId {
-    pub const VARIANTS: usize = 5;
+    pub const VARIANTS: usize = 6;
 
     pub fn index(self) -> usize {
         let index = self as usize;
@@ -41,6 +42,7 @@ const MODEL_FILES: [(MeshId, &str); MeshId::VARIANTS] = [
     (MeshId::ButterflyUp, "butterfly2.obj"),
     (MeshId::Penguin, "penguin.obj"),
     (MeshId::Explosion, "explosion.obj"),
+    (MeshId::Door, "door.obj"),
 ];
 
 const MAX_COORDINATES: f32 = 4.0;
