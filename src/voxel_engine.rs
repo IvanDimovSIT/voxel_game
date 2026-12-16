@@ -59,6 +59,7 @@ use crate::{
         },
         raycast::{RaycastResult, cast_ray},
         sound_manager::SoundId,
+        special_object_update::update_special_objects,
         world_actions::{
             DestroyActionEvent, destroy_voxel, initialise_world_systems, place_special_object,
             place_voxel, put_player_on_ground, replace_voxel, update_player_in_water,
@@ -311,6 +312,12 @@ impl VoxelEngine {
             &self.player_info,
             &mut self.world,
             &self.user_settings,
+        );
+        update_special_objects(
+            &mut self.world,
+            &mut self.renderer,
+            &self.player_info,
+            delta,
         );
         self.update_player(delta);
     }
@@ -654,25 +661,42 @@ impl VoxelEngine {
     }
 
     fn handle_item(&mut self, raycast_result: RaycastResult, item_id: ItemId) {
-        self.asset_manager
-            .sound_manager
-            .play_sound(SoundId::Click, &self.user_settings);
         match item_id {
             ItemId::Compass => {
                 self.player_info.camera_controller.set_position(Vec3::ZERO);
                 put_player_on_ground(&mut self.player_info, &mut self.world);
+                self.asset_manager
+                    .sound_manager
+                    .play_sound(SoundId::Click, &self.user_settings);
             }
-            ItemId::DayClock => self.world_time.set_day(),
-            ItemId::NightClock => self.world_time.set_night(),
-            _ => place_special_object(
-                raycast_result,
-                item_id,
-                &mut self.player_info,
-                &mut self.world,
-                &mut self.renderer,
-                &mut self.voxel_simulator,
-                &self.creature_manager,
-            ),
+            ItemId::DayClock => {
+                self.world_time.set_day();
+                self.asset_manager
+                    .sound_manager
+                    .play_sound(SoundId::Click, &self.user_settings);
+            }
+            ItemId::NightClock => {
+                self.world_time.set_night();
+                self.asset_manager
+                    .sound_manager
+                    .play_sound(SoundId::Click, &self.user_settings);
+            }
+            _ => {
+                let placed = place_special_object(
+                    raycast_result,
+                    item_id,
+                    &mut self.player_info,
+                    &mut self.world,
+                    &mut self.renderer,
+                    &mut self.voxel_simulator,
+                    &self.creature_manager,
+                );
+                if placed {
+                    self.asset_manager
+                        .sound_manager
+                        .play_sound(SoundId::Place, &self.user_settings);
+                }
+            }
         }
     }
 
@@ -693,18 +717,11 @@ impl VoxelEngine {
                 );
                 match destroy_event {
                     DestroyActionEvent::None => {}
+                    DestroyActionEvent::GainItem(item_id) => {
+                        self.handle_destroy(Item::new_item(item_id, 1));
+                    }
                     DestroyActionEvent::GainVoxel(destroyed) => {
-                        self.player_info
-                            .inventory
-                            .add_item(Item::new_voxel(destroyed, 1));
-                        self.asset_manager
-                            .sound_manager
-                            .play_sound(SoundId::Destroy, &self.user_settings);
-
-                        self.tutorial_messages.show(TutorialMessage::Destroy);
-                        if self.player_info.inventory.is_hotbar_full() {
-                            self.tutorial_messages.show(TutorialMessage::Inventory);
-                        }
+                        self.handle_destroy(Item::new_voxel(destroyed, 1));
                     }
                     DestroyActionEvent::StartBomb(location) => {
                         self.voxel_simulator.add_bomb(location);
@@ -714,6 +731,18 @@ impl VoxelEngine {
                     }
                 }
             }
+        }
+    }
+
+    fn handle_destroy(&mut self, dropped_item: Item) {
+        self.player_info.inventory.add_item(dropped_item);
+        self.asset_manager
+            .sound_manager
+            .play_sound(SoundId::Destroy, &self.user_settings);
+
+        self.tutorial_messages.show(TutorialMessage::Destroy);
+        if self.player_info.inventory.is_hotbar_full() {
+            self.tutorial_messages.show(TutorialMessage::Inventory);
         }
     }
 

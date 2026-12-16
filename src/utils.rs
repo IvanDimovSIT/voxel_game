@@ -23,6 +23,7 @@ pub fn vector_to_location(vec3: Vec3) -> Location {
     Location::new(x, y, z)
 }
 
+#[derive(Debug, Clone, Copy)]
 pub struct StackVec<T, const MAX: usize>
 where
     T: Copy,

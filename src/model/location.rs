@@ -87,7 +87,7 @@ impl From<Vec3> for Location {
     }
 }
 
-#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, Encode, Decode)]
+#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, Encode, Decode, Default)]
 pub struct InternalLocation {
     pub x: u32,
     pub y: u32,
@@ -159,7 +159,7 @@ impl From<InternalLocation> for AreaLocation {
 }
 impl From<Location> for AreaLocation {
     fn from(value: Location) -> Self {
-        World::convert_global_to_area_location(value.into())
+        World::convert_global_to_area_location(value)
     }
 }
 

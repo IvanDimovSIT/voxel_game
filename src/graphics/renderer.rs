@@ -15,6 +15,7 @@ use crate::{
     graphics::{
         height_map::HeightMap,
         shader_manager::SHADER_MANAGER_INSTANCE,
+        special_object_mesh_generator::generate_mesh_for_special_object,
         voxel_culling::{calculate_area_render_distance, is_area_visible, is_voxel_visible},
         voxel_shader::VoxelUniformParams,
     },
@@ -25,7 +26,7 @@ use crate::{
         player_info::{PlayerInfo, PlayerWaterStatus},
         user_settings::UserSettings,
         voxel::{MAX_VOXEL_VARIANTS, Voxel},
-        world::World,
+        world::{SpecialObjectRenderInformation, World},
     },
     service::{
         asset_manager::AssetManager, camera_controller::CameraController, world_time::WorldTime,
@@ -45,6 +46,7 @@ type Meshes = HashMap<AreaLocation, RenderArea>;
 
 pub struct RenderArea {
     mesh_map: HashMap<InternalLocation, MeshInfo>,
+    special_objects: HashMap<InternalLocation, Mesh>,
     lights: HashSet<InternalLocation>,
 }
 impl RenderArea {
@@ -52,6 +54,7 @@ impl RenderArea {
         Self {
             mesh_map: HashMap::new(),
             lights: HashSet::new(),
+            special_objects: HashMap::new(),
         }
     }
 
@@ -95,6 +98,7 @@ pub struct RendererParams {
 
 pub struct Renderer {
     meshes: Meshes,
+    asset_manager: Rc<AssetManager>,
     mesh_generator: MeshGenerator,
     render_set: HashSet<AreaLocation>,
 }
@@ -102,8 +106,9 @@ impl Renderer {
     pub fn new(asset_manager: Rc<AssetManager>) -> Self {
         Self {
             meshes: Meshes::new(),
-            mesh_generator: MeshGenerator::new(asset_manager),
+            mesh_generator: MeshGenerator::new(asset_manager.clone()),
             render_set: HashSet::new(),
+            asset_manager: asset_manager,
         }
     }
 
@@ -233,10 +238,37 @@ impl Renderer {
         );
     }
 
+    fn update_meshes_for_special_object(&mut self, so_render_info: SpecialObjectRenderInformation) {
+        let meshing_result = generate_mesh_for_special_object(&self.asset_manager, &so_render_info);
+        let area_location = World::convert_global_to_area_location(so_render_info.base_location);
+        let area = self
+            .meshes
+            .entry(area_location)
+            .or_insert_with(RenderArea::new_empty);
+
+        area.special_objects
+            .insert(so_render_info.base_location, meshing_result);
+    }
+
+    fn remove_so(&mut self, location: InternalLocation) {
+        if let Some(area) = self
+            .meshes
+            .get_mut(&World::convert_global_to_area_location(location))
+        {
+            area.special_objects.remove(&location);
+        }
+    }
+
     pub fn update_location(&mut self, world: &mut World, location: impl Into<InternalLocation>) {
         let internal_location = location.into();
-        if let Some(voxel) = world.get_without_loading(internal_location) {
+        let (voxel, so_info) = world.get_render_information(internal_location);
+        if let Some(voxel) = voxel {
             self.update_meshes_for_voxel(world, internal_location, voxel, None);
+        }
+        if let Some(so_info) = so_info {
+            self.update_meshes_for_special_object(so_info);
+        } else {
+            self.remove_so(internal_location);
         }
 
         let mut neighbors = StackVec::<InternalLocation, 6>::new();
@@ -252,8 +284,14 @@ impl Renderer {
         }
 
         for neighbor in neighbors {
-            if let Some(neighbour_voxel) = world.get_without_loading(neighbor) {
+            let (voxel, so_info) = world.get_render_information(neighbor);
+            if let Some(neighbour_voxel) = voxel {
                 self.update_meshes_for_voxel(world, neighbor, neighbour_voxel, None);
+            }
+            if let Some(so_info) = so_info {
+                self.update_meshes_for_special_object(so_info);
+            } else {
+                self.remove_so(neighbor);
             }
         }
     }
@@ -295,6 +333,16 @@ impl Renderer {
         world.with_cached_area(area_location, |world, area| {
             for (location, voxel) in voxels {
                 self.update_meshes_for_voxel(world, location, voxel, Some(area));
+            }
+            for so in area.get_special_objects() {
+                let so_render_info = SpecialObjectRenderInformation {
+                    base_location: World::convert_local_to_global_location(
+                        so.get_base_local_location(),
+                        area_location,
+                    ),
+                    special_object: so.clone(),
+                };
+                self.update_meshes_for_special_object(so_render_info);
             }
         });
     }
@@ -382,6 +430,12 @@ impl Renderer {
     ) -> (usize, usize) {
         let render_size = user_settings.get_render_distance();
         let look = (camera.target - camera.position).normalize_or_zero();
+
+        for (_, render_area) in visible_areas.iter() {
+            for so_mesh in render_area.special_objects.values() {
+                draw_mesh(so_mesh);
+            }
+        }
 
         let visible_voxels = if should_show_map {
             visible_areas

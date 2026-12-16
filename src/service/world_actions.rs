@@ -107,6 +107,7 @@ pub fn replace_voxel(
 pub enum DestroyActionEvent {
     None,
     GainVoxel(Voxel),
+    GainItem(ItemId),
     StartBomb(Location),
 }
 
@@ -123,12 +124,22 @@ pub fn destroy_voxel(
         return DestroyActionEvent::None;
     }
 
+    let item_drop = if voxel == Voxel::SpecialObject {
+        world
+            .get_special(location)
+            .map(|so| so.object_type.get_item_id())
+    } else {
+        None
+    };
+
     world.set(location, Voxel::None);
     renderer.update_location(world, location);
     voxel_simulator.update_location(location, world, renderer);
     player_info.start_action_animation();
 
-    if voxel == Voxel::Bomb {
+    if let Some(item_id) = item_drop {
+        DestroyActionEvent::GainItem(item_id)
+    } else if voxel == Voxel::Bomb {
         DestroyActionEvent::StartBomb(location)
     } else {
         voxel_particles.add_particles_for_destroyed(voxel, location, renderer.get_mesh_generator());
@@ -267,19 +278,19 @@ pub fn place_special_object(
     renderer: &mut Renderer,
     voxel_simulator: &mut VoxelSimulator,
     creature_manager: &CreatureManager,
-) {
-    if matches!(RaycastResult::NoneHit, raycast_result) {
-        return;
+) -> bool {
+    if matches!(raycast_result, RaycastResult::NoneHit) {
+        return false;
     }
 
     if let Some(held_item) = player_info.get_held_item()
         && !matches!(held_item.item_type, ItemType::Item(special_object_item))
     {
         error!("ERROR: Trying to place special object when not matching held item");
-        return;
+        return false;
     } else if player_info.get_held_item().is_none() {
         error!("ERROR: Trying to place special object when not holding anything");
-        return;
+        return false;
     }
 
     let place_location = match raycast_result {
@@ -296,13 +307,14 @@ pub fn place_special_object(
         obj
     } else {
         error!("Failed to created special object");
-        return;
+        return false;
     };
 
-    let special_object_locaions = special_object.locations();
-    let unable_to_place_special_object = special_object_locaions.iter().any(|location| {
+    let area_location = World::convert_global_to_area_location(place_location);
+    let special_object_locations = special_object.calculate_global_locations(area_location);
+    let unable_to_place_special_object = special_object_locations.iter().any(|location| {
         check_unable_to_place_voxel(
-            *location,
+            (*location).into(),
             player_info,
             world,
             voxel_simulator,
@@ -310,19 +322,23 @@ pub fn place_special_object(
         )
     });
     if unable_to_place_special_object {
-        return;
+        return false;
     }
 
-    world.add_special_object(special_object);
-    for location in special_object_locaions {
+    for internal_location in special_object_locations {
+        let location: Location = internal_location.into();
         world.set(location, Voxel::SpecialObject);
-        // TODO: make renderer check for special objects at location?
-        renderer.update_location(world, location);
         voxel_simulator.update_location(location, world, renderer);
+        renderer.update_location(world, internal_location);
     }
+    let base_location = special_object_locations[0];
+    world.add_special_object(special_object, place_location);
+    renderer.update_location(world, base_location);
 
     player_info.start_action_animation();
     player_info
         .inventory
         .reduce_selected_at(player_info.voxel_selector.get_selected_index());
+
+    true
 }

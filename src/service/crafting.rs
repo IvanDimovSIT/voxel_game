@@ -182,7 +182,7 @@ mod tests {
     #[test]
     fn test_find_craftable_none() {
         let mut available = AvailableItems::new_empty();
-        available.add(ItemType::Voxel(Voxel::Boards), 10u32);
+        available.add(ItemType::Voxel(Voxel::Boards), 3u32);
         available.add(ItemType::Voxel(Voxel::Glass), 220u32);
         available.add(ItemType::Voxel(Voxel::Clay), 10u32);
         available.add(ItemType::Voxel(Voxel::Grass), 50u32);

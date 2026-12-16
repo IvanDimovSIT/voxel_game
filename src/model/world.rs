@@ -6,13 +6,18 @@ use crate::{
     model::{
         area::{AREA_HEIGHT, Area},
         location::AreaLocation,
-        special_object::{self, SpecialObject},
+        special_object::SpecialObject,
         voxel::Voxel,
     },
     service::persistence::world_persistence::{self, AreaLoader},
 };
 
 use super::{area::AREA_SIZE, location::InternalLocation};
+
+pub struct SpecialObjectRenderInformation {
+    pub base_location: InternalLocation,
+    pub special_object: SpecialObject,
+}
 
 pub struct World {
     world_name: String,
@@ -37,6 +42,20 @@ impl World {
             .or_insert_with(|| world_persistence::load_blocking(area_location, &self.world_name))
     }
 
+    pub fn get_areas(&self) -> impl Iterator<Item = &Area> {
+        self.areas.values()
+    }
+
+    pub fn convert_local_to_global_location(
+        local_location: InternalLocation,
+        area_location: AreaLocation,
+    ) -> InternalLocation {
+        let loc_x = local_location.x + area_location.x * AREA_SIZE;
+        let loc_y = local_location.y + area_location.y * AREA_SIZE;
+
+        InternalLocation::new(loc_x, loc_y, local_location.z)
+    }
+
     pub fn convert_global_to_local_location(location: InternalLocation) -> InternalLocation {
         let local_x = location.x % AREA_SIZE;
         let local_y = location.y % AREA_SIZE;
@@ -44,7 +63,8 @@ impl World {
         InternalLocation::new(local_x, local_y, location.z)
     }
 
-    pub fn convert_global_to_area_location(location: InternalLocation) -> AreaLocation {
+    pub fn convert_global_to_area_location(location: impl Into<InternalLocation>) -> AreaLocation {
+        let location = location.into();
         let area_x = location.x / AREA_SIZE;
         let area_y = location.y / AREA_SIZE;
 
@@ -68,9 +88,22 @@ impl World {
         })
     }
 
-    pub fn add_special_object(&mut self, special_object: SpecialObject) {
-        let area_location =
-            Self::convert_global_to_area_location(special_object.base_location.into());
+    pub fn get_special(
+        &mut self,
+        location: impl Into<InternalLocation>,
+    ) -> Option<&mut SpecialObject> {
+        let (area_location, local_location) =
+            Self::convert_global_to_area_and_local_location(location.into());
+        let area = self.load_area(area_location);
+        area.get_special_object_mut(local_location)
+    }
+
+    pub fn add_special_object(
+        &mut self,
+        special_object: SpecialObject,
+        base_location: impl Into<InternalLocation>,
+    ) {
+        let area_location = Self::convert_global_to_area_location(base_location.into());
         let area = self.load_area(area_location);
         area.add_special_object(special_object);
     }
@@ -176,12 +209,27 @@ impl World {
         self.load_area(area_location).get(local_location)
     }
 
-    pub fn get_without_loading(&self, location: impl Into<InternalLocation>) -> Option<Voxel> {
+    pub fn get_render_information(
+        &self,
+        location: impl Into<InternalLocation>,
+    ) -> (Option<Voxel>, Option<SpecialObjectRenderInformation>) {
         let (area_location, local_location) =
             Self::convert_global_to_area_and_local_location(location.into());
-        self.areas
-            .get(&area_location)
-            .map(|area| area.get(local_location))
+        let area = self.areas.get(&area_location);
+        let voxel = area.map(|area| area.get(local_location));
+
+        let special_object = area
+            .map(|area| area.get_special_object(local_location).to_owned())
+            .flatten()
+            .map(|so| SpecialObjectRenderInformation {
+                base_location: Self::convert_local_to_global_location(
+                    so.get_base_local_location(),
+                    area_location,
+                ),
+                special_object: so.clone(),
+            });
+
+        (voxel, special_object)
     }
 
     pub fn set(&mut self, location: impl Into<InternalLocation>, voxel: Voxel) {

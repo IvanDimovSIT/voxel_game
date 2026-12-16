@@ -10,6 +10,7 @@ pub mod screen_effects;
 pub mod shader_manager;
 pub mod sky;
 pub mod sky_shader;
+pub mod special_object_mesh_generator;
 pub mod texture_manager;
 pub mod ui_display;
 pub mod voxel_culling;

@@ -3,8 +3,8 @@ use bincode::{Decode, Encode};
 use crate::{
     graphics::mesh_generator::MeshGenerator,
     model::{
-        location::{AreaLocation, Location},
-        special_object::{self, SpecialObject},
+        location::AreaLocation,
+        special_object::{SpecialObject, SpecialObjectDTO},
     },
 };
 
@@ -32,6 +32,27 @@ impl Area {
                 .into_boxed_slice(),
             special_objects: vec![],
         }
+    }
+
+    pub fn get_special_object_mut(
+        &mut self,
+        local_location: InternalLocation,
+    ) -> Option<&mut SpecialObject> {
+        let index = self.get_special_object_index_at(local_location)?;
+        Some(&mut self.special_objects[index])
+    }
+
+    pub fn get_special_object(&self, local_location: InternalLocation) -> Option<&SpecialObject> {
+        let index = self.get_special_object_index_at(local_location)?;
+        Some(&self.special_objects[index])
+    }
+
+    pub fn get_special_objects(&self) -> &[SpecialObject] {
+        &self.special_objects
+    }
+
+    pub fn get_special_objects_mut(&mut self) -> &mut [SpecialObject] {
+        &mut self.special_objects
     }
 
     pub fn add_special_object(&mut self, special_object: SpecialObject) {
@@ -109,14 +130,13 @@ impl Area {
     }
 
     pub fn set(&mut self, local_location: InternalLocation, voxel: Voxel) {
-        self.voxels[Self::convert_to_index(local_location)] = voxel;
-        // TODO: fix local_location, right now special objects use global locations
         if let Some(index) = self.get_special_object_index_at(local_location) {
             let special_object = self.special_objects.remove(index);
-            for loc in special_object.locations() {
-                self.set(loc.into(), Voxel::None);
+            for loc in special_object.local_locations {
+                self.voxels[Self::convert_to_index(loc)] = Voxel::None;
             }
         }
+        self.voxels[Self::convert_to_index(local_location)] = voxel;
 
         if voxel == Voxel::None || Voxel::TRANSPARENT.contains(&voxel) {
             self.set_column_height(local_location);
@@ -129,13 +149,9 @@ impl Area {
         }
     }
 
-    fn get_special_object_index_at(&self, location: impl Into<Location>) -> Option<usize> {
-        let location = location.into();
+    fn get_special_object_index_at(&self, local_location: InternalLocation) -> Option<usize> {
         for (index, special_object) in self.special_objects.iter().enumerate() {
-            let special_object_locations = special_object.locations();
-            let any_hit = special_object_locations
-                .iter()
-                .any(|so_loc| *so_loc == location);
+            let any_hit = special_object.local_locations.contains(&local_location);
             if any_hit {
                 return Some(index);
             }
@@ -196,16 +212,17 @@ impl Area {
 #[derive(Debug, Encode, Decode)]
 pub struct AreaDTO {
     pub voxels: Box<[Voxel]>,
-    pub special_objects: Box<[SpecialObject]>,
+    pub special_objects: Box<[SpecialObjectDTO]>,
 }
 impl AreaDTO {
     pub fn into_area(self, area_location: AreaLocation, has_changed: bool) -> Area {
+        let special_objects = self.special_objects.into_iter().map(Into::into).collect();
         let mut area = Area {
             has_changed,
             area_location,
             voxels: self.voxels,
             max_height: vec![255; (AREA_SIZE * AREA_SIZE) as usize].into_boxed_slice(),
-            special_objects: self.special_objects.into_vec(),
+            special_objects,
         };
         area.update_all_column_heights();
 
@@ -216,7 +233,12 @@ impl From<Area> for AreaDTO {
     fn from(value: Area) -> Self {
         Self {
             voxels: value.voxels,
-            special_objects: value.special_objects.into_boxed_slice(),
+            special_objects: value
+                .special_objects
+                .into_iter()
+                .map(Into::into)
+                .collect::<Vec<_>>()
+                .into_boxed_slice(),
         }
     }
 }
