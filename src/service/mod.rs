@@ -10,5 +10,6 @@ pub mod persistence;
 pub mod physics;
 pub mod raycast;
 pub mod sound_manager;
+pub mod special_object_update;
 pub mod world_actions;
 pub mod world_time;

@@ -1,5 +1,6 @@
 use crate::model::{
     inventory::{AvailableItems, Inventory, Item, ItemType},
+    item_id::ItemId,
     voxel::Voxel,
 };
 
@@ -11,9 +12,17 @@ impl Item {
             count,
         }
     }
+
+    /// const constructor
+    const fn newi_c(item_id: ItemId, count: u8) -> Self {
+        Self {
+            item_type: ItemType::Item(item_id),
+            count,
+        }
+    }
 }
 
-const RECEPES: [CraftingRecipe; 11] = [
+const RECEPES: [CraftingRecipe; 12] = [
     CraftingRecipe::new1(Item::new_c(Voxel::Boards, 3), Item::new_c(Voxel::Wood, 1)),
     CraftingRecipe::new1(Item::new_c(Voxel::Glass, 1), Item::new_c(Voxel::Sand, 4)),
     CraftingRecipe::new1(
@@ -50,6 +59,7 @@ const RECEPES: [CraftingRecipe; 11] = [
         Item::new_c(Voxel::Trampoline, 1),
         Item::new_c(Voxel::Wood, 10),
     ),
+    CraftingRecipe::new1(Item::newi_c(ItemId::Door, 1), Item::new_c(Voxel::Boards, 8)),
     CraftingRecipe::new3(
         Item::new_c(Voxel::Bomb, 1),
         Item::new_c(Voxel::Sand, 2),
@@ -172,7 +182,7 @@ mod tests {
     #[test]
     fn test_find_craftable_none() {
         let mut available = AvailableItems::new_empty();
-        available.add(ItemType::Voxel(Voxel::Boards), 10u32);
+        available.add(ItemType::Voxel(Voxel::Boards), 3u32);
         available.add(ItemType::Voxel(Voxel::Glass), 220u32);
         available.add(ItemType::Voxel(Voxel::Clay), 10u32);
         available.add(ItemType::Voxel(Voxel::Grass), 50u32);

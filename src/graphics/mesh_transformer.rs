@@ -49,6 +49,11 @@ fn rotate_mesh(mesh: &mut Mesh, origin: Vec3, sin: f32, cos: f32) {
 
         p.x = origin.x + new_x;
         p.y = origin.y + new_y;
+
+        let n = &mut v.normal;
+        let (nx, ny) = (n.x, n.y);
+        n.x = nx * cos - ny * sin;
+        n.y = nx * sin + ny * cos;
     }
 }
 
@@ -109,21 +114,20 @@ pub fn rotate_mesh_towards(
 
     let (sin_a, cos_a) = angle.sin_cos();
 
+    let rotate = |r: Vec3| r * cos_a + axis.cross(r) * sin_a + axis * (axis.dot(r) * (1.0 - cos_a));
+
     for v in &mut mesh.vertices {
-        let p = &mut v.position;
-        let r = *p - mesh_origin;
+        v.position = mesh_origin + rotate(v.position - mesh_origin);
 
-        let k = axis;
-        let k_dot_r = k.dot(r);
-        let k_cross_r = k.cross(r);
-
-        let rotated = r * cos_a + k_cross_r * sin_a + k * (k_dot_r * (1.0 - cos_a));
-        *p = mesh_origin + rotated;
+        let n = rotate(vec3(v.normal.x, v.normal.y, v.normal.z));
+        v.normal.x = n.x;
+        v.normal.y = n.y;
+        v.normal.z = n.z;
     }
 }
 
-/// scale mesh with it's origin by amount
 pub fn scale_mesh(mesh: &mut Mesh, mesh_origin: Vec3, amount: f32) {
+    debug_assert!(amount >= 0.0);
     for v in &mut mesh.vertices {
         v.position -= mesh_origin;
         v.position *= amount;
@@ -132,22 +136,27 @@ pub fn scale_mesh(mesh: &mut Mesh, mesh_origin: Vec3, amount: f32) {
 }
 
 pub fn rotate_towards_keep_up(mesh: &mut Mesh, mesh_origin: Vec3, towards: Vec3) {
-    let normal = (towards - mesh_origin).normalize_or_zero();
-    if normal.length_squared() <= f32::EPSILON {
+    let forward = (towards - mesh_origin).normalize_or_zero();
+    if forward.length_squared() <= f32::EPSILON {
         return;
     }
 
-    let mut right = WORLD_UP.cross(normal);
+    let mut right = WORLD_UP.cross(forward);
     if right.length_squared() <= f32::EPSILON {
         right = Vec3::X;
     }
     let right = right.normalize();
 
-    let up = normal.cross(right);
+    let up = forward.cross(right);
 
     for v in &mut mesh.vertices {
         let r = v.position - mesh_origin;
-        v.position = mesh_origin + right * r.x + up * r.y + normal * r.z;
+        v.position = mesh_origin + right * r.x + up * r.y + forward * r.z;
+
+        let n = right * v.normal.x + up * v.normal.y + forward * v.normal.z;
+        v.normal.x = n.x;
+        v.normal.y = n.y;
+        v.normal.z = n.z;
     }
 }
 
@@ -155,7 +164,7 @@ pub fn rotate_towards_keep_up(mesh: &mut Mesh, mesh_origin: Vec3, towards: Vec3)
 mod tests {
     use std::f32::consts::{PI, TAU};
 
-    use macroquad::math::vec3;
+    use macroquad::{math::vec3, models::Vertex};
 
     use crate::graphics::mesh_generator::MeshGenerator;
 
@@ -228,19 +237,145 @@ mod tests {
         rotate_around_z_with_direction(&mut mesh, &mut direction, vec3(0.0, 0.0, 0.0), PI);
 
         for (v1, v2) in mesh.vertices.iter().zip(mesh_copy.vertices.iter()) {
-            assert_eq!(v1.normal, v2.normal);
             assert_eq!(v1.color, v2.color);
             assert_eq!(v1.uv, v2.uv);
-            assert!((v1.position.x + v2.position.x) < LIMIT);
-            assert!((v1.position.y + v2.position.y) < LIMIT);
+            assert!((v1.position.x + v2.position.x).abs() < LIMIT);
+            assert!((v1.position.y + v2.position.y).abs() < LIMIT);
             assert!((v1.position.z - v2.position.z).abs() < LIMIT);
+
+            assert!((v1.normal.x + v2.normal.x).abs() < LIMIT);
+            assert!((v1.normal.y + v2.normal.y).abs() < LIMIT);
+            assert!((v1.normal.z - v2.normal.z).abs() < LIMIT);
         }
 
         assert_eq!(mesh.indices, mesh_copy.indices);
 
-        assert!((direction.x + direction_copy.x) < LIMIT);
-        assert!((direction.y + direction_copy.y) < LIMIT);
+        assert!((direction.x + direction_copy.x).abs() < LIMIT);
+        assert!((direction.y + direction_copy.y).abs() < LIMIT);
         assert!((direction.z - direction_copy.z).abs() < LIMIT);
+    }
+
+    #[test]
+    fn test_rotate_around_z_rotates_normals() {
+        let mut mesh = quad_with_normal(vec3(1.0, 0.0, 0.0));
+
+        rotate_around_z(&mut mesh, vec3(5.0, 5.0, 0.0), PI / 2.0);
+
+        for v in &mesh.vertices {
+            assert_vec_equals(normal_of(v), vec3(0.0, 1.0, 0.0));
+        }
+    }
+
+    #[test]
+    fn test_rotate_around_z_keeps_vertical_normals() {
+        let mut mesh = quad_with_normal(vec3(0.0, 0.0, -1.0));
+
+        rotate_around_z(&mut mesh, Vec3::ZERO, 1.234);
+
+        for v in &mesh.vertices {
+            assert_vec_equals(normal_of(v), vec3(0.0, 0.0, -1.0));
+        }
+    }
+
+    #[test]
+    fn test_rotate_around_z_normals_follow_positions() {
+        let original = quad_with_normal(vec3(1.0, 2.0, 3.0).normalize());
+        let mut mesh = quad_with_normal(vec3(1.0, 2.0, 3.0).normalize());
+
+        rotate_around_z(&mut mesh, vec3(3.0, -2.0, 1.0), 1.0);
+
+        assert_normals_follow_positions(&original, &mesh);
+    }
+
+    #[test]
+    fn test_rotate_around_z_with_direction_normals_follow_positions() {
+        let original = quad_with_normal(vec3(1.0, 2.0, 3.0).normalize());
+        let mut mesh = quad_with_normal(vec3(1.0, 2.0, 3.0).normalize());
+        let mut direction = vec3(1.0, 0.0, 0.0);
+
+        rotate_around_z_with_direction(&mut mesh, &mut direction, vec3(3.0, -2.0, 1.0), 2.5);
+
+        assert_normals_follow_positions(&original, &mesh);
+    }
+
+    #[test]
+    fn test_rotate_mesh_towards_rotates_normals() {
+        let mut mesh = quad_with_normal(vec3(1.0, 0.0, 0.0));
+
+        rotate_mesh_towards(
+            &mut mesh,
+            vec3(1.0, 0.0, 0.0),
+            Vec3::ZERO,
+            vec3(0.0, 5.0, 0.0),
+        );
+
+        for v in &mesh.vertices {
+            assert_vec_equals(normal_of(v), vec3(0.0, 1.0, 0.0));
+        }
+    }
+
+    #[test]
+    fn test_rotate_mesh_towards_opposite_direction_flips_normals() {
+        let mut mesh = quad_with_normal(vec3(1.0, 0.0, 0.0));
+
+        rotate_mesh_towards(
+            &mut mesh,
+            vec3(1.0, 0.0, 0.0),
+            Vec3::ZERO,
+            vec3(-5.0, 0.0, 0.0),
+        );
+
+        for v in &mesh.vertices {
+            assert_vec_equals(normal_of(v), vec3(-1.0, 0.0, 0.0));
+        }
+    }
+
+    #[test]
+    fn test_rotate_mesh_towards_normals_follow_positions() {
+        let original = quad_with_normal(vec3(1.0, 2.0, 3.0).normalize());
+        let mut mesh = quad_with_normal(vec3(1.0, 2.0, 3.0).normalize());
+
+        rotate_mesh_towards(
+            &mut mesh,
+            vec3(1.0, 0.0, 0.0),
+            vec3(0.5, 0.5, 0.0),
+            vec3(0.5, 3.0, 2.0),
+        );
+
+        assert_normals_follow_positions(&original, &mesh);
+    }
+
+    #[test]
+    fn test_rotate_towards_keep_up_rotates_normals() {
+        let mut mesh = quad_with_normal(vec3(0.0, 0.0, 1.0));
+
+        rotate_towards_keep_up(&mut mesh, vec3(2.0, 2.0, 0.0), vec3(3.0, 3.0, 0.0));
+
+        for v in &mesh.vertices {
+            assert_vec_equals(normal_of(v), vec3(1.0, 1.0, 0.0).normalize());
+        }
+    }
+
+    #[test]
+    fn test_rotate_towards_keep_up_normals_follow_positions() {
+        let original = quad_with_normal(vec3(1.0, 2.0, 3.0).normalize());
+        let mut mesh = quad_with_normal(vec3(1.0, 2.0, 3.0).normalize());
+
+        rotate_towards_keep_up(&mut mesh, vec3(0.5, 0.5, 0.0), vec3(2.0, -1.0, 1.0));
+
+        assert_normals_follow_positions(&original, &mesh);
+    }
+
+    #[test]
+    fn test_move_mesh_keeps_normals_of_rotated_mesh() {
+        let mut mesh = quad_with_normal(vec3(1.0, 0.0, 0.0));
+
+        rotate_around_z(&mut mesh, Vec3::ZERO, PI / 2.0);
+        move_mesh(&mut mesh, vec3(10.0, -4.0, 2.0));
+
+        for v in &mesh.vertices {
+            assert_vec_equals(normal_of(v), vec3(0.0, 1.0, 0.0));
+        }
     }
 
     #[test]
@@ -297,11 +432,20 @@ mod tests {
         rotate_towards_keep_up(&mut mesh, origin, target);
 
         for (scaled, original) in mesh.vertices.iter().zip(mesh_copy.vertices.iter()) {
-            assert_eq!(scaled.normal, original.normal);
             assert_eq!(scaled.color, original.color);
             assert_eq!(scaled.uv, original.uv);
             assert_ne!(scaled.position, original.position);
         }
+
+        assert_normals_follow_positions(&mesh_copy, &mesh);
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_scale_mesh_negative() {
+        let mut mesh = MeshGenerator::generate_quad_mesh(1.0);
+
+        scale_mesh(&mut mesh, Vec3::ZERO, -1.0);
     }
 
     fn test_scale(mut mesh: Mesh, mesh_copy: Mesh, scale: f32, origin: Vec3) {
@@ -323,6 +467,36 @@ mod tests {
     fn test_rotate_around_z_invalid_angle(angle: f32) {
         let mut mesh = MeshGenerator::generate_quad_mesh(1.0);
         rotate_around_z(&mut mesh, Vec3::ZERO, angle);
+    }
+
+    fn quad_with_normal(normal: Vec3) -> Mesh {
+        let mut mesh = MeshGenerator::generate_quad_mesh(1.0);
+        for v in &mut mesh.vertices {
+            v.normal.x = normal.x;
+            v.normal.y = normal.y;
+            v.normal.z = normal.z;
+        }
+        mesh
+    }
+
+    fn normal_of(v: &Vertex) -> Vec3 {
+        vec3(v.normal.x, v.normal.y, v.normal.z)
+    }
+
+    fn assert_normals_follow_positions(before: &Mesh, after: &Mesh) {
+        let first_before = before.vertices[0].position;
+        let first_after = after.vertices[0].position;
+
+        for (b, a) in before.vertices.iter().zip(after.vertices.iter()) {
+            let normal_before = normal_of(b);
+            let normal_after = normal_of(a);
+
+            assert!((normal_before.length() - normal_after.length()).abs() < LIMIT);
+
+            let dot_before = normal_before.dot(b.position - first_before);
+            let dot_after = normal_after.dot(a.position - first_after);
+            assert!((dot_before - dot_after).abs() < LIMIT);
+        }
     }
 
     fn assert_mesh_eq(mesh1: &Mesh, mesh2: &Mesh) {

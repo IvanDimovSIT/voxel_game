@@ -798,6 +798,27 @@ mod tests {
     }
 
     #[test]
+    fn test_special_object_marker_faces_match_none() {
+        for voxel in [
+            Voxel::Dirt,
+            Voxel::Grass,
+            Voxel::Stone,
+            Voxel::Water2,
+            Voxel::Glass,
+            Voxel::Ice,
+        ] {
+            assert_eq!(
+                MeshGenerator::should_generate_face(voxel, Voxel::None),
+                MeshGenerator::should_generate_face(voxel, Voxel::SpecialObject),
+            );
+            assert_eq!(
+                MeshGenerator::should_generate_top_face(voxel, Voxel::None),
+                MeshGenerator::should_generate_top_face(voxel, Voxel::SpecialObject),
+            );
+        }
+    }
+
+    #[test]
     fn test_generate_quad_mesh() {
         let size = 10.0;
         let mesh = MeshGenerator::generate_quad_mesh(size);

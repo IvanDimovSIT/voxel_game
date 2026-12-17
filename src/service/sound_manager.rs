@@ -25,10 +25,12 @@ pub enum SoundId {
     Explosion,
     LightFuse,
     Trash,
+    DoorOpen,
+    DoorClose,
 }
 
 const BASE_SOUNDS_PATH: &str = "assets/sounds/";
-const SOUNDS: [(SoundId, &str); 10] = [
+const SOUNDS: [(SoundId, &str); 12] = [
     (SoundId::Fall, "fall.wav"),
     (SoundId::Destroy, "destroy.wav"),
     (SoundId::Place, "place.wav"),
@@ -39,6 +41,8 @@ const SOUNDS: [(SoundId, &str); 10] = [
     (SoundId::Explosion, "explosion.wav"),
     (SoundId::LightFuse, "light_fuse.wav"),
     (SoundId::Trash, "trash.wav"),
+    (SoundId::DoorOpen, "door_open.wav"),
+    (SoundId::DoorClose, "door_close.wav"),
 ];
 
 pub struct SoundManager {

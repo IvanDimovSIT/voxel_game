@@ -1,4 +1,8 @@
-use std::{cell::RefCell, mem::MaybeUninit, ops::Deref};
+use std::{
+    cell::RefCell,
+    mem::MaybeUninit,
+    ops::{Deref, DerefMut},
+};
 
 use macroquad::math::{Vec3, vec3};
 
@@ -19,6 +23,7 @@ pub fn vector_to_location(vec3: Vec3) -> Location {
     Location::new(x, y, z)
 }
 
+#[derive(Debug, Clone, Copy)]
 pub struct StackVec<T, const MAX: usize>
 where
     T: Copy,
@@ -55,6 +60,14 @@ where
 
     fn deref(&self) -> &Self::Target {
         unsafe { std::slice::from_raw_parts(self.array.as_ptr() as *const T, self.size) }
+    }
+}
+impl<T, const MAX: usize> DerefMut for StackVec<T, MAX>
+where
+    T: Copy,
+{
+    fn deref_mut(&mut self) -> &mut [T] {
+        unsafe { std::slice::from_raw_parts_mut(self.array.as_ptr() as *mut T, self.size) }
     }
 }
 impl<T, const MAX: usize> IntoIterator for StackVec<T, MAX>

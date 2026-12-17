@@ -5,6 +5,7 @@ pub enum ItemId {
     Compass,
     DayClock,
     NightClock,
+    Door,
 }
 impl ItemId {
     #[inline]
@@ -17,6 +18,7 @@ impl ItemId {
             ItemId::Compass => "Compass (return to start)",
             ItemId::DayClock => "Clock (set time to day)",
             ItemId::NightClock => "Clock (set time to night)",
+            ItemId::Door => "Door",
         }
     }
 }

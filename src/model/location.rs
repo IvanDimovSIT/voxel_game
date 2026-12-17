@@ -1,3 +1,5 @@
+use std::ops::{Add, AddAssign};
+
 use bincode::{Decode, Encode};
 use macroquad::math::{Vec3, vec3};
 
@@ -5,7 +7,7 @@ use crate::{model::world::World, utils::vector_to_location};
 
 pub const LOCATION_OFFSET: i32 = 1_000_000;
 
-#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, Encode, Decode)]
 pub struct Location {
     pub x: i32,
     pub y: i32,
@@ -52,6 +54,21 @@ impl From<InternalLocation> for Location {
         }
     }
 }
+impl Add for Location {
+    type Output = Self;
+    fn add(self, rhs: Self) -> Self::Output {
+        Self {
+            x: self.x + rhs.x,
+            y: self.y + rhs.y,
+            z: self.z + rhs.z,
+        }
+    }
+}
+impl AddAssign for Location {
+    fn add_assign(&mut self, rhs: Self) {
+        *self = *self + rhs;
+    }
+}
 
 impl From<Location> for Vec3 {
     fn from(val: Location) -> Self {
@@ -70,7 +87,7 @@ impl From<Vec3> for Location {
     }
 }
 
-#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, Encode, Decode)]
+#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq, Encode, Decode, Default)]
 pub struct InternalLocation {
     pub x: u32,
     pub y: u32,
@@ -142,7 +159,7 @@ impl From<InternalLocation> for AreaLocation {
 }
 impl From<Location> for AreaLocation {
     fn from(value: Location) -> Self {
-        World::convert_global_to_area_location(value.into())
+        World::convert_global_to_area_location(value)
     }
 }
 

@@ -71,7 +71,7 @@ pub fn process_collisions(
         |world, area| {
             for down_location in down_locations {
                 let voxel_hit = world.get_with_cache(down_location, Some(area));
-                if !voxel_hit.is_solid() {
+                if !is_voxel_non_empty(voxel_hit) {
                     continue;
                 }
                 let is_bounce_collision =
@@ -296,7 +296,12 @@ fn modify_displacement_in_water(displacement: Vec3, player_info: &PlayerInfo) ->
 }
 
 fn is_location_non_empty(location: Location, world: &mut World) -> bool {
-    world.get(location).is_solid()
+    let voxel = world.get(location);
+    is_voxel_non_empty(voxel)
+}
+
+fn is_voxel_non_empty(voxel: Voxel) -> bool {
+    voxel != Voxel::SpecialObject && voxel.is_solid()
 }
 
 fn is_location_non_empty_with_cache(
@@ -304,7 +309,8 @@ fn is_location_non_empty_with_cache(
     world: &mut World,
     cached_area: &Area,
 ) -> bool {
-    world.get_with_cache(location, Some(cached_area)).is_solid()
+    let voxel = world.get_with_cache(location, Some(cached_area));
+    is_voxel_non_empty(voxel)
 }
 
 /// finds locations around the position that could cause collisions

@@ -10,7 +10,7 @@ use crate::{
     model::{
         inventory::{Item, ItemType},
         item_id::ItemId,
-        voxel::{MAX_VOXEL_VARIANTS, Voxel},
+        voxel::Voxel,
     },
     service::asset_manager::{AssetError, AssetLoadingErrors},
 };
@@ -56,8 +56,9 @@ const MESH_TEXTURES: [(MeshId, &str); MeshId::VARIANTS] = [
     (MeshId::ButterflyUp, "butterfly_texture.png"),
     (MeshId::Penguin, "penguin_texture.png"),
     (MeshId::Explosion, "explosion_texture.png"),
+    (MeshId::Door, "door_texture.png"),
 ];
-const MAX_TEXTURE_COUNT: usize = MAX_VOXEL_VARIANTS;
+const MAX_TEXTURE_COUNT: usize = Voxel::MAX_VARIANTS;
 
 const BASE_PLAIN_TEXTURES: &str = "assets/images/others/";
 const PLAIN_TEXTURES: [(PlainTextureId, &str, FilterMode); 8] = [
@@ -83,10 +84,11 @@ const PLAIN_TEXTURES: [(PlainTextureId, &str, FilterMode); 8] = [
     ),
 ];
 
-const ITEM_ICON_TEXTURES: [(ItemId, &str); 3] = [
+const ITEM_ICON_TEXTURES: [(ItemId, &str); 4] = [
     (ItemId::Compass, "compass-item-icon.png"),
     (ItemId::DayClock, "day-clock-item-icon.png"),
     (ItemId::NightClock, "night-clock-item-icon.png"),
+    (ItemId::Door, "door-item-icon.png"),
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
