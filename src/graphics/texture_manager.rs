@@ -10,7 +10,7 @@ use crate::{
     model::{
         inventory::{Item, ItemType},
         item_id::ItemId,
-        voxel::{MAX_VOXEL_VARIANTS, Voxel},
+        voxel::Voxel,
     },
     service::asset_manager::{AssetError, AssetLoadingErrors},
 };
@@ -58,7 +58,7 @@ const MESH_TEXTURES: [(MeshId, &str); MeshId::VARIANTS] = [
     (MeshId::Explosion, "explosion_texture.png"),
     (MeshId::Door, "door_texture.png"),
 ];
-const MAX_TEXTURE_COUNT: usize = MAX_VOXEL_VARIANTS;
+const MAX_TEXTURE_COUNT: usize = Voxel::MAX_VARIANTS;
 
 const BASE_PLAIN_TEXTURES: &str = "assets/images/others/";
 const PLAIN_TEXTURES: [(PlainTextureId, &str, FilterMode); 8] = [

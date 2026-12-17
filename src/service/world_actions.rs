@@ -13,7 +13,6 @@ use crate::{
     interface::tutorial_messages::TutorialMessages,
     model::{
         area::AREA_HEIGHT,
-        inventory::ItemType,
         item_id::ItemId,
         location::Location,
         player_info::{PlayerInfo, PlayerWaterStatus},
@@ -124,27 +123,51 @@ pub fn destroy_voxel(
         return DestroyActionEvent::None;
     }
 
-    let item_drop = if voxel == Voxel::SpecialObject {
-        world
-            .get_special(location)
-            .map(|so| so.object_type.get_item_id())
-    } else {
-        None
-    };
+    if voxel == Voxel::SpecialObject {
+        return destroy_special_object(location, player_info, world, renderer, voxel_simulator);
+    }
 
     world.set(location, Voxel::None);
     renderer.update_location(world, location);
     voxel_simulator.update_location(location, world, renderer);
     player_info.start_action_animation();
 
-    if let Some(item_id) = item_drop {
-        DestroyActionEvent::GainItem(item_id)
-    } else if voxel == Voxel::Bomb {
+    if voxel == Voxel::Bomb {
         DestroyActionEvent::StartBomb(location)
     } else {
         voxel_particles.add_particles_for_destroyed(voxel, location, renderer.get_mesh_generator());
         DestroyActionEvent::GainVoxel(voxel)
     }
+}
+
+fn destroy_special_object(
+    location: Location,
+    player_info: &mut PlayerInfo,
+    world: &mut World,
+    renderer: &mut Renderer,
+    voxel_simulator: &mut VoxelSimulator,
+) -> DestroyActionEvent {
+    let Some(special_object) = world.get_special(location) else {
+        error!(
+            "Destroying special object voxel without a special object at {:?}",
+            location
+        );
+        world.set(location, Voxel::None);
+        renderer.update_location(world, location);
+        return DestroyActionEvent::None;
+    };
+    let item_id = special_object.object_type.get_item_id();
+    let locations = special_object.calculate_global_locations(location.into());
+    let base_location = locations[0];
+
+    world.set(location, Voxel::None);
+    for internal_location in locations.iter() {
+        voxel_simulator.update_location((*internal_location).into(), world, renderer);
+    }
+    renderer.update_special_object(world, base_location);
+    player_info.start_action_animation();
+
+    DestroyActionEvent::GainItem(item_id)
 }
 
 pub fn update_player_in_water(player_info: &mut PlayerInfo, world: &mut World) {
@@ -284,7 +307,7 @@ pub fn place_special_object(
     }
 
     if let Some(held_item) = player_info.get_held_item()
-        && !matches!(held_item.item_type, ItemType::Item(special_object_item))
+        && !held_item.is_of_item_id(special_object_item)
     {
         error!("ERROR: Trying to place special object when not matching held item");
         return false;

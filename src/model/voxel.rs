@@ -1,9 +1,5 @@
 use bincode::{Decode, Encode};
 
-/// the maximum number of variants the voxel enum can have,
-/// used for performance optimisations
-pub const MAX_VOXEL_VARIANTS: usize = 32;
-
 #[derive(Debug, Clone, Copy, Encode, Decode, PartialEq, Eq, Hash, Default)]
 pub enum Voxel {
     #[default]
@@ -21,6 +17,11 @@ pub enum Voxel {
     Lamp,
     Trampoline,
     Cactus,
+    StoneBrick,
+    StonePillar,
+    Snow,
+    Bomb,
+    ActiveBomb,
     WaterSource,
     WaterSourceFull,
     WaterDown,
@@ -30,16 +31,15 @@ pub enum Voxel {
     Water4,
     Water5,
     Water6,
-    StoneBrick,
-    StonePillar,
-    Snow,
     Ice,
-    Bomb,
-    ActiveBomb,
     Glass,
     SpecialObject,
 }
 impl Voxel {
+    /// the maximum number of variants the voxel enum can have,
+    /// used for performance optimisations
+    pub const MAX_VARIANTS: usize = 32;
+
     /// voxels that are fully or partially transparent
     pub const TRANSPARENT: [Self; 13] = [
         Self::None,
@@ -98,7 +98,7 @@ impl Voxel {
     pub fn index(self) -> usize {
         let index = self as usize;
         debug_assert!(
-            index < MAX_VOXEL_VARIANTS,
+            index < Self::MAX_VARIANTS,
             "number of voxel variants exceeds the maximum allowed"
         );
         index

@@ -39,6 +39,13 @@ pub struct Item {
     pub count: u8,
 }
 impl Item {
+    pub fn is_of_item_id(self, item_id: ItemId) -> bool {
+        match self.item_type {
+            ItemType::Item(self_item_id) => self_item_id == item_id,
+            _ => false,
+        }
+    }
+
     pub fn is_same_type(self, other: Self) -> bool {
         self.item_type == other.item_type
     }

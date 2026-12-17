@@ -6,8 +6,10 @@ use crate::{
         location::{AreaLocation, InternalLocation},
         player_info::PlayerInfo,
         special_object::{SpecialObject, SpecialObjectType},
+        user_settings::UserSettings,
         world::World,
     },
+    service::{asset_manager::AssetManager, sound_manager::SoundId},
 };
 
 #[derive(Debug)]
@@ -15,6 +17,7 @@ enum UpdateSOEvent {
     ChangeDoorOpen {
         location: InternalLocation,
         open: f32,
+        play_sound: Option<SoundId>,
     },
 }
 
@@ -22,6 +25,8 @@ pub fn update_special_objects(
     world: &mut World,
     renderer: &mut Renderer,
     player_info: &PlayerInfo,
+    asset_manager: &AssetManager,
+    user_settings: &UserSettings,
     delta: f32,
 ) {
     let mut events = vec![];
@@ -34,21 +39,35 @@ pub fn update_special_objects(
         }
     }
 
-    apply_events(&events, world, renderer);
+    apply_events(&events, world, renderer, asset_manager, user_settings);
 }
 
-fn apply_events(events: &[UpdateSOEvent], world: &mut World, renderer: &mut Renderer) {
+fn apply_events(
+    events: &[UpdateSOEvent],
+    world: &mut World,
+    renderer: &mut Renderer,
+    asset_manager: &AssetManager,
+    user_settings: &UserSettings,
+) {
     for event in events {
         match event {
-            UpdateSOEvent::ChangeDoorOpen { location, open } => {
+            UpdateSOEvent::ChangeDoorOpen {
+                location,
+                open,
+                play_sound,
+            } => {
                 if let Some(special) = world.get_special(*location) {
                     match &mut special.object_type {
                         SpecialObjectType::Door(door_so) => {
                             door_so.open_amount = *open;
-                            // TODO: renderer.update_special_object
-                            renderer.update_location(world, *location);
+                            renderer.update_special_object(world, *location);
                         }
                     }
+                }
+                if let Some(sound_id) = *play_sound {
+                    asset_manager
+                        .sound_manager
+                        .play_sound(sound_id, user_settings);
                 }
             }
         }
@@ -76,10 +95,24 @@ fn check(
                 return None;
             }
 
-            let change_open = if should_open {
-                OPEN_SPEED * delta
+            let (change_open, play_sound) = if should_open {
+                (
+                    OPEN_SPEED * delta,
+                    if door_so.open_amount <= 0.0 {
+                        Some(SoundId::DoorOpen)
+                    } else {
+                        None
+                    },
+                )
             } else {
-                -OPEN_SPEED * delta
+                (
+                    -OPEN_SPEED * delta,
+                    if door_so.open_amount >= 1.0 {
+                        Some(SoundId::DoorClose)
+                    } else {
+                        None
+                    },
+                )
             };
 
             let open_amount = (door_so.open_amount + change_open).clamp(0.0, 1.0);
@@ -87,6 +120,7 @@ fn check(
             Some(UpdateSOEvent::ChangeDoorOpen {
                 location,
                 open: open_amount,
+                play_sound,
             })
         }
     }

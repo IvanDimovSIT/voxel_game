@@ -317,6 +317,8 @@ impl VoxelEngine {
             &mut self.world,
             &mut self.renderer,
             &self.player_info,
+            &self.asset_manager,
+            &self.user_settings,
             delta,
         );
         self.update_player(delta);

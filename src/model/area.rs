@@ -51,10 +51,6 @@ impl Area {
         &self.special_objects
     }
 
-    pub fn get_special_objects_mut(&mut self) -> &mut [SpecialObject] {
-        &mut self.special_objects
-    }
-
     pub fn add_special_object(&mut self, special_object: SpecialObject) {
         self.special_objects.push(special_object);
     }

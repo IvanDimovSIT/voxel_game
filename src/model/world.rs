@@ -209,6 +209,17 @@ impl World {
         self.load_area(area_location).get(local_location)
     }
 
+    pub fn get_special_object(
+        &mut self,
+        location: impl Into<InternalLocation>,
+    ) -> Option<&SpecialObject> {
+        let (area_location, local_location) =
+            Self::convert_global_to_area_and_local_location(location.into());
+
+        self.load_area(area_location)
+            .get_special_object(local_location)
+    }
+
     pub fn get_render_information(
         &self,
         location: impl Into<InternalLocation>,

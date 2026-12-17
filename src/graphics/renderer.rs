@@ -25,7 +25,7 @@ use crate::{
         location::{AreaLocation, InternalLocation, Location},
         player_info::{PlayerInfo, PlayerWaterStatus},
         user_settings::UserSettings,
-        voxel::{MAX_VOXEL_VARIANTS, Voxel},
+        voxel::Voxel,
         world::{SpecialObjectRenderInformation, World},
     },
     service::{
@@ -259,6 +259,28 @@ impl Renderer {
         }
     }
 
+    pub fn update_special_object(
+        &mut self,
+        world: &mut World,
+        location: impl Into<InternalLocation>,
+    ) {
+        let location = location.into();
+        let area_location = World::convert_global_to_area_location(location);
+        if let Some(render_area) = self.meshes.get_mut(&area_location) {
+            render_area.special_objects.remove(&location);
+            if let Some(special_object) = world.get_special_object(location) {
+                let mesh = generate_mesh_for_special_object(
+                    &self.asset_manager,
+                    &SpecialObjectRenderInformation {
+                        base_location: location,
+                        special_object: special_object.clone(),
+                    },
+                );
+                render_area.special_objects.insert(location, mesh);
+            }
+        }
+    }
+
     pub fn update_location(&mut self, world: &mut World, location: impl Into<InternalLocation>) {
         let internal_location = location.into();
         let (voxel, so_info) = world.get_render_information(internal_location);
@@ -352,7 +374,7 @@ impl Renderer {
         mesh_infos: &'a [(&'a InternalLocation, &'a MeshInfo)],
     ) -> impl Iterator<Item = (&'a InternalLocation, &'a MeshInfo)> {
         let mut groups: Vec<Vec<(&'a InternalLocation, &'a MeshInfo)>> =
-            vec![vec![]; MAX_VOXEL_VARIANTS];
+            vec![vec![]; Voxel::MAX_VARIANTS];
         for pair in mesh_infos {
             let (_location, (_faces, voxel, _mesh)) = pair;
             let index = voxel.index();

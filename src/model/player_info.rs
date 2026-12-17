@@ -30,7 +30,7 @@ pub struct PlayerInfo {
 }
 impl PlayerInfo {
     pub const PLAYER_HEIGHT: f32 = 1.5;
-    pub const PLAYER_MOVE_SPEED: f32 = 9.0;
+    pub const PLAYER_MOVE_SPEED: f32 = 8.0;
     pub const PLAYER_SIZE: f32 = 0.3;
     pub const VOXEL_REACH: f32 = 7.0;
     pub const JUMP_VELOCITY: f32 = -15.0;
