@@ -385,8 +385,8 @@ impl VoxelEngine {
             .get_light_level(self.rain_system.get_light_level_modifier());
 
         let look = (camera.target - camera.position).normalize_or_zero();
-        let held_light_position = (!self.world_map.active)
-            .then(|| self.player_info.get_held_light_position(look))
+        let held_light = (!self.world_map.active)
+            .then(|| self.player_info.get_held_light(look))
             .flatten();
 
         let visible_areas = self.renderer.set_voxel_shader_and_find_visible_areas(
@@ -398,7 +398,7 @@ impl VoxelEngine {
                 explosion_positions,
                 world_light_level,
                 should_show_map: self.world_map.active,
-                held_light_position,
+                held_light,
             },
         );
         let creatures_drawn = self.creature_manager.draw(&camera, &self.user_settings);

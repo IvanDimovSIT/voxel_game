@@ -22,7 +22,7 @@ impl Item {
     }
 }
 
-const RECEPES: [CraftingRecipe; 12] = [
+const RECEPES: [CraftingRecipe; 13] = [
     CraftingRecipe::new1(Item::new_c(Voxel::Boards, 3), Item::new_c(Voxel::Wood, 1)),
     CraftingRecipe::new1(Item::new_c(Voxel::Glass, 1), Item::new_c(Voxel::Sand, 4)),
     CraftingRecipe::new1(
@@ -60,6 +60,7 @@ const RECEPES: [CraftingRecipe; 12] = [
         Item::new_c(Voxel::Wood, 10),
     ),
     CraftingRecipe::new1(Item::newi_c(ItemId::Door, 1), Item::new_c(Voxel::Boards, 8)),
+    CraftingRecipe::new1(Item::newi_c(ItemId::Torch, 1), Item::new_c(Voxel::Wood, 1)),
     CraftingRecipe::new3(
         Item::new_c(Voxel::Bomb, 1),
         Item::new_c(Voxel::Sand, 2),
@@ -141,7 +142,7 @@ mod tests {
         available.add(ItemType::Voxel(Voxel::Glass), 1u32);
 
         let craftable = find_craftable(&available);
-        assert_eq!(craftable.len(), 7);
+        assert_eq!(craftable.len(), 8);
         assert_eq!(
             craftable[0].0.output.item_type,
             ItemType::Voxel(Voxel::Boards)
@@ -177,6 +178,11 @@ mod tests {
             ItemType::Voxel(Voxel::Trampoline)
         );
         assert_eq!(craftable[6].1, 1);
+        assert_eq!(
+            craftable[7].0.output.item_type,
+            ItemType::Item(ItemId::Torch)
+        );
+        assert_eq!(craftable[7].1, 10);
     }
 
     #[test]

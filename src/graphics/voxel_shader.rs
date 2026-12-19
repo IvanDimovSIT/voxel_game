@@ -1,6 +1,6 @@
 use macroquad::{
     camera::Camera3D,
-    math::{Vec3, Vec4Swizzles},
+    math::{Vec3, Vec4Swizzles, vec3},
     miniquad::{BlendFactor, BlendState, BlendValue, Equation},
     prelude::{
         Comparison, Material, MaterialParams, PipelineParams, ShaderSource, UniformDesc,
@@ -35,16 +35,34 @@ const FOG_BASE_COLOR_LIGHT_UNIFORM: &str = "fogBaseColorLight";
 const FOG_BASE_COLOR_DARK_UNIFORM: &str = "fogBaseColorDark";
 const LIGHTS_COUNT_UNIFORM: &str = "lightsCount";
 const LIGHTS_UNIFORM: &str = "lights";
+const LIGHTS_POSITION_UNIFORM: &str = "lightsPos";
 const EXPLOSIONS_COUNT_UNIFORM: &str = "explosionsCount";
 const EXPLOSIONS_UNIFORM: &str = "explosions";
 const HAS_DYNAMIC_SHADOWS_UNIFORM: &str = "hasDynamicShadows";
 const SHOW_DROP_SHADOW_UNIFORM: &str = "showDropShadow";
 
+#[derive(Debug, Clone, Copy)]
+pub struct Light {
+    position: Vec3,
+    color: Vec3,
+}
+impl Light {
+    pub const LAMP_COL: Vec3 = vec3(1.1, 1.2, 0.9);
+    pub const TORCH_COL: Vec3 = vec3(0.7, 0.4, 0.03);
+
+    pub fn new(position: Vec3, light: Vec3) -> Self {
+        Self {
+            position,
+            color: light,
+        }
+    }
+}
+
 pub struct VoxelUniformParams<'a> {
     pub camera: &'a Camera3D,
     pub render_size: u32,
     pub light_level: f32,
-    pub lights: &'a [Vec3],
+    pub lights: &'a [Light],
     pub explosions: Vec<Vec3>,
     pub height_map: Texture2D,
     pub has_dynamic_lighting: bool,
@@ -81,6 +99,8 @@ impl VoxelShader {
         let lights_count_uniform = UniformDesc::new(LIGHTS_COUNT_UNIFORM, UniformType::Int1);
         let lights_uniform =
             UniformDesc::new(LIGHTS_UNIFORM, UniformType::Float3).array(MAX_LIGHTS);
+        let lights_position_uniform =
+            UniformDesc::new(LIGHTS_POSITION_UNIFORM, UniformType::Float3).array(MAX_LIGHTS);
         let explosions_count_uniform =
             UniformDesc::new(EXPLOSIONS_COUNT_UNIFORM, UniformType::Int1);
         let explosions_uniform =
@@ -106,6 +126,7 @@ impl VoxelShader {
                     fog_light_color_uniform,
                     fog_dark_color_uniform,
                     lights_count_uniform,
+                    lights_position_uniform,
                     lights_uniform,
                     explosions_count_uniform,
                     explosions_uniform,
@@ -170,20 +191,25 @@ impl VoxelShader {
         gl_use_material(&self.voxel_material);
     }
 
-    fn set_lights(&self, lights: &[Vec3], camera: &Camera3D) {
+    fn set_lights(&self, lights: &[Light], camera: &Camera3D) {
         let mut lights_array: [Vec3; MAX_LIGHTS] = [Vec3::ZERO; MAX_LIGHTS];
+        let mut lights_pos_array: [Vec3; MAX_LIGHTS] = [Vec3::ZERO; MAX_LIGHTS];
         let lights_count = lights.len().min(MAX_LIGHTS);
         let lights_iter = lights
             .iter()
-            .map(|light_pos| *light_pos - camera.position)
-            .zip(lights_array.iter_mut());
+            .zip(lights_array.iter_mut())
+            .zip(lights_pos_array.iter_mut());
 
-        for (light_pos, shader_light_pos) in lights_iter {
+        for ((light, light_col), shader_light_pos) in lights_iter {
+            let light_pos = light.position - camera.position;
             *shader_light_pos = light_pos;
+            *light_col = light.color;
         }
 
         self.voxel_material
             .set_uniform_array(LIGHTS_UNIFORM, &lights_array);
+        self.voxel_material
+            .set_uniform_array(LIGHTS_POSITION_UNIFORM, &lights_pos_array);
         self.voxel_material
             .set_uniform(LIGHTS_COUNT_UNIFORM, lights_count as i32);
     }

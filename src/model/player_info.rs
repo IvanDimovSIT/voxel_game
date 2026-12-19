@@ -2,9 +2,10 @@ use bincode::{Decode, Encode};
 use macroquad::math::Vec3;
 
 use crate::{
-    graphics::ui_display::ItemHotbar,
+    graphics::{ui_display::ItemHotbar, voxel_shader::Light},
     model::{
         inventory::{Inventory, Item, ItemType},
+        item_id::ItemId,
         voxel::Voxel,
     },
     service::{activity_timer::ActivityTimer, camera_controller::CameraController},
@@ -67,11 +68,15 @@ impl PlayerInfo {
         held_pos
     }
 
-    /// returns the position of the held light, if no item or a non light item is held, returns None
-    pub fn get_held_light_position(&self, look: Vec3) -> Option<Vec3> {
+    /// returns the held light, if no item or a non light item is held, returns None
+    pub fn get_held_light(&self, look: Vec3) -> Option<Light> {
         let item = self.get_held_item()?;
         if matches!(item.item_type, ItemType::Voxel(Voxel::Lamp)) {
-            Some(self.calculate_held_item_position(look))
+            let pos = self.calculate_held_item_position(look);
+            Some(Light::new(pos, Light::LAMP_COL))
+        } else if matches!(item.item_type, ItemType::Item(ItemId::Torch)) {
+            let pos = self.calculate_held_item_position(look);
+            Some(Light::new(pos, Light::TORCH_COL))
         } else {
             None
         }

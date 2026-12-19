@@ -90,7 +90,10 @@ pub fn replace_voxel(
 ) -> Option<Voxel> {
     debug_assert!(voxel != Voxel::None);
     let to_be_replaced = world.get(location);
-    if !to_be_replaced.is_solid() || location.z == AREA_HEIGHT as i32 - 1 || to_be_replaced == voxel
+    if !to_be_replaced.is_solid()
+        || to_be_replaced == Voxel::SpecialObject
+        || location.z == AREA_HEIGHT as i32 - 1
+        || to_be_replaced == voxel
     {
         return None;
     }

@@ -9,7 +9,7 @@ use crate::{
     graphics::{mesh_manager::MeshId, mesh_transformer},
     model::{
         location::InternalLocation,
-        special_object::{DoorSO, SpecialObjectType},
+        special_object::{DoorSO, SpecialObjectType, TorchSO},
         world::SpecialObjectRenderInformation,
     },
     service::asset_manager::AssetManager,
@@ -24,6 +24,9 @@ pub fn generate_mesh_for_special_object(
     match &special_object_render_information.special_object.object_type {
         SpecialObjectType::Door(door_so) => {
             generate_mesh_for_door(base_location, door_so, asset_manager)
+        }
+        SpecialObjectType::Torch(torch_so) => {
+            generate_mesh_for_torch(base_location, torch_so, asset_manager)
         }
     }
 }
@@ -43,6 +46,16 @@ fn generate_mesh_for_door(
     mesh_transformer::rotate_around_z(&mut mesh, hinge_pos, open_rotation);
 
     mesh
+}
+
+fn generate_mesh_for_torch(
+    base_location: InternalLocation,
+    _torch: &TorchSO,
+    asset_manager: &AssetManager,
+) -> Mesh {
+    let pos = base_location.into();
+
+    asset_manager.mesh_manager.create_at(MeshId::Torch, pos)
 }
 
 fn rotate_point_around_z(point: Vec3, origin: Vec3, angle: f32) -> Vec3 {

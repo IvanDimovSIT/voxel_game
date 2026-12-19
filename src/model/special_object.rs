@@ -38,8 +38,12 @@ impl DoorSO {
 }
 
 #[derive(Debug, Clone, Encode, Decode)]
+pub struct TorchSO {}
+
+#[derive(Debug, Clone, Encode, Decode)]
 pub enum SpecialObjectType {
     Door(DoorSO),
+    Torch(TorchSO),
 }
 impl SpecialObjectType {
     pub fn get_offsets(&self) -> StackVec<Location, 2> {
@@ -47,6 +51,7 @@ impl SpecialObjectType {
         vec.push(Location::new(0, 0, 0));
         match &self {
             SpecialObjectType::Door(_) => vec.push(Location::new(0, 0, -1)),
+            SpecialObjectType::Torch(_) => {}
         }
 
         vec
@@ -55,6 +60,7 @@ impl SpecialObjectType {
     pub fn get_item_id(&self) -> ItemId {
         match &self {
             SpecialObjectType::Door(_) => ItemId::Door,
+            SpecialObjectType::Torch(_) => ItemId::Torch,
         }
     }
 }
@@ -91,6 +97,7 @@ impl SpecialObject {
                 location,
                 player_info.camera_controller.get_position(),
             )),
+            ItemId::Torch => SpecialObjectType::Torch(TorchSO {}),
             _ => return None,
         };
 
@@ -109,7 +116,7 @@ impl SpecialObject {
 
         Some(Self {
             local_locations,
-            object_type: object_type,
+            object_type,
         })
     }
 }

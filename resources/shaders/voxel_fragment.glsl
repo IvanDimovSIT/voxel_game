@@ -19,6 +19,7 @@ uniform vec3 fogBaseColorDark;
 
 uniform int lightsCount;
 uniform vec3 lights[64];
+uniform vec3 lightsPos[64];
 
 uniform int explosionsCount;
 uniform vec3 explosions[16];
@@ -32,18 +33,15 @@ const float reflectionIntensity = 0.05;
 const float ambient = 0.4;
 const float specularStrength = 0.25;
 
+const float maxPlacedLightDistance = 10.0;
+
 // player light and shadow
 const float dropShadowRadius = 0.4;
 const float dropShadowLight = 0.2;
 const float playerLightStrength = 15.0;
 
-// placed lamps
-const float lampStrength = 6.0;
-const vec3 lampColor = vec3(0.95, 1.0, 0.6);
-
 // explosions
-const float explosionLightStrength = 12.0;
-const vec3 explosionLightColor = vec3(1.0, 0.7, 0.2);
+const vec3 explosionLightColor = vec3(8.0, 3.0, 1.0);
 
 // dynamic shadows
 const float dynamicShadowStrength = 0.6;
@@ -82,26 +80,27 @@ float addPlayerLight(float baseLight, float distanceToFace, float darkLevel) {
 }
 
 // returns the added light from the world light source
-vec3 addWorldLight(vec3 lightPosition, vec3 lightColor, float lightStrength) {
+vec3 addWorldLight(vec3 lightPosition, vec3 lightColor) {
     vec3 directionToLight = lightPosition - facePosition;
     float distanceToLight = length(directionToLight);
-    float brightness = clamp(1.0 - distanceToLight/lightStrength, 0.0, 1.0);
+    float lightDistanceCoef = 1.0 - clamp(distanceToLight/maxPlacedLightDistance, 0.0, 1.0);
+    vec3 brightness = lightColor * lightDistanceCoef;
     float facingLightCoef = (1.0 + dot(normalize(directionToLight), fragNormal))/2.0;
     float blend = smoothstep(0.5, 1.5, distanceToLight);
     brightness *= mix(1.0, facingLightCoef, blend);
 
-    return lightColor * brightness;
+    return brightness;
 }
 
 // draws placed lamp and explosion lighting
 vec3 addWorldLighting(float lighting) {
     vec3 coloredLighting = vec3(lighting);
     for (int i = 0; i < lightsCount; i++) {
-        coloredLighting += addWorldLight(lights[i], lampColor, lampStrength);
+        coloredLighting += addWorldLight(lightsPos[i], lights[i]);
     }
 
     for (int i = 0; i < explosionsCount; i++) {
-        coloredLighting += addWorldLight(explosions[i], explosionLightColor, explosionLightStrength);
+        coloredLighting += addWorldLight(explosions[i], explosionLightColor);
     }
 
     return vec3(

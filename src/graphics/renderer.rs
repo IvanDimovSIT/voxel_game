@@ -17,13 +17,14 @@ use crate::{
         shader_manager::SHADER_MANAGER_INSTANCE,
         special_object_mesh_generator::generate_mesh_for_special_object,
         voxel_culling::{calculate_area_render_distance, is_area_visible, is_voxel_visible},
-        voxel_shader::VoxelUniformParams,
+        voxel_shader::{Light, VoxelUniformParams},
     },
     model::{
         area::{AREA_HEIGHT, AREA_SIZE, Area},
         inventory::ItemType,
         location::{AreaLocation, InternalLocation, Location},
         player_info::{PlayerInfo, PlayerWaterStatus},
+        special_object::SpecialObjectType,
         user_settings::UserSettings,
         voxel::Voxel,
         world::{SpecialObjectRenderInformation, World},
@@ -47,20 +48,20 @@ type Meshes = HashMap<AreaLocation, RenderArea>;
 pub struct RenderArea {
     mesh_map: HashMap<InternalLocation, MeshInfo>,
     special_objects: HashMap<InternalLocation, Mesh>,
-    lights: HashSet<InternalLocation>,
+    lights: HashMap<InternalLocation, Vec3>,
 }
 impl RenderArea {
     pub fn new_empty() -> Self {
         Self {
             mesh_map: HashMap::new(),
-            lights: HashSet::new(),
+            lights: HashMap::new(),
             special_objects: HashMap::new(),
         }
     }
 
     pub fn insert(&mut self, location: InternalLocation, mesh_info: MeshInfo) {
         if mesh_info.1 == Voxel::Lamp {
-            self.lights.insert(location);
+            self.lights.insert(location, Light::LAMP_COL);
         } else {
             self.lights.remove(&location);
         }
@@ -93,7 +94,7 @@ pub struct RendererParams {
     pub world_light_level: f32,
     pub should_show_map: bool,
     pub explosion_positions: Vec<Vec3>,
-    pub held_light_position: Option<Vec3>,
+    pub held_light: Option<Light>,
 }
 
 pub struct Renderer {
@@ -108,7 +109,7 @@ impl Renderer {
             meshes: Meshes::new(),
             mesh_generator: MeshGenerator::new(asset_manager.clone()),
             render_set: HashSet::new(),
-            asset_manager: asset_manager,
+            asset_manager,
         }
     }
 
@@ -239,23 +240,27 @@ impl Renderer {
     }
 
     fn update_meshes_for_special_object(&mut self, so_render_info: SpecialObjectRenderInformation) {
-        let meshing_result = generate_mesh_for_special_object(&self.asset_manager, &so_render_info);
         let area_location = World::convert_global_to_area_location(so_render_info.base_location);
-        let area = self
-            .meshes
-            .entry(area_location)
-            .or_insert_with(RenderArea::new_empty);
+        if let Some(area) = self.meshes.get_mut(&area_location) {
+            let meshing_result =
+                generate_mesh_for_special_object(&self.asset_manager, &so_render_info);
+            area.special_objects
+                .insert(so_render_info.base_location, meshing_result);
 
-        area.special_objects
-            .insert(so_render_info.base_location, meshing_result);
+            if let SpecialObjectType::Torch(_) = so_render_info.special_object.object_type {
+                area.lights
+                    .insert(so_render_info.base_location, Light::TORCH_COL);
+            }
+        }
     }
 
     fn remove_so(&mut self, location: InternalLocation) {
         if let Some(area) = self
             .meshes
             .get_mut(&World::convert_global_to_area_location(location))
+            && area.special_objects.remove(&location).is_some()
         {
-            area.special_objects.remove(&location);
+            area.lights.remove(&location);
         }
     }
 
@@ -265,19 +270,12 @@ impl Renderer {
         location: impl Into<InternalLocation>,
     ) {
         let location = location.into();
-        let area_location = World::convert_global_to_area_location(location);
-        if let Some(render_area) = self.meshes.get_mut(&area_location) {
-            render_area.special_objects.remove(&location);
-            if let Some(special_object) = world.get_special_object(location) {
-                let mesh = generate_mesh_for_special_object(
-                    &self.asset_manager,
-                    &SpecialObjectRenderInformation {
-                        base_location: location,
-                        special_object: special_object.clone(),
-                    },
-                );
-                render_area.special_objects.insert(location, mesh);
-            }
+        self.remove_so(location);
+        if let Some(special_object) = world.get_special_object(location) {
+            self.update_meshes_for_special_object(SpecialObjectRenderInformation {
+                base_location: location,
+                special_object: special_object.clone(),
+            });
         }
     }
 
@@ -415,10 +413,8 @@ impl Renderer {
         } else {
             height_map.get_empty_height_map()
         };
-        debug_assert!(
-            !renderer_params.should_show_map || renderer_params.held_light_position.is_none()
-        );
-        let lights = Self::prepare_lights(&visible_areas, renderer_params.held_light_position);
+        debug_assert!(!renderer_params.should_show_map || renderer_params.held_light.is_none());
+        let lights = Self::prepare_lights(&visible_areas, renderer_params.held_light);
         let light_level = if renderer_params.should_show_map {
             WorldTime::MAX_LIGHT_LEVEL
         } else {
@@ -549,15 +545,15 @@ impl Renderer {
 
     fn prepare_lights(
         render_areas: &[(&AreaLocation, &RenderArea)],
-        held_light_position: Option<Vec3>,
-    ) -> Vec<Vec3> {
-        held_light_position
+        held_light: Option<Light>,
+    ) -> Vec<Light> {
+        held_light
             .into_iter()
             .chain(
                 render_areas
                     .iter()
-                    .flat_map(|(_, area)| area.lights.iter().copied())
-                    .map(Vec3::from),
+                    .flat_map(|(_, area)| area.lights.iter())
+                    .map(|(light_loc, light_col)| Light::new((*light_loc).into(), *light_col)),
             )
             .collect()
     }

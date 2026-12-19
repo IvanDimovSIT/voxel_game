@@ -62,6 +62,7 @@ fn apply_events(
                             door_so.open_amount = *open;
                             renderer.update_special_object(world, *location);
                         }
+                        SpecialObjectType::Torch(_) => {}
                     }
                 }
                 if let Some(sound_id) = *play_sound {
@@ -85,6 +86,7 @@ fn check(
         SpecialObjectType::Door(door_so) => {
             const OPEN_DISTANCE: f32 = 3.5;
             const OPEN_SPEED: f32 = 4.5;
+            const PLAY_SOUND_DISTANCE: f32 = 12.0;
             let location = World::convert_local_to_global_location(base_loc, area_loc);
             let so_pos: Vec3 = location.into();
             let distance_to_player = so_pos.distance(player_info.camera_controller.get_position());
@@ -95,7 +97,7 @@ fn check(
                 return None;
             }
 
-            let (change_open, play_sound) = if should_open {
+            let (change_open, mut play_sound) = if should_open {
                 (
                     OPEN_SPEED * delta,
                     if door_so.open_amount <= 0.0 {
@@ -116,6 +118,9 @@ fn check(
             };
 
             let open_amount = (door_so.open_amount + change_open).clamp(0.0, 1.0);
+            if distance_to_player > PLAY_SOUND_DISTANCE {
+                play_sound = None;
+            };
 
             Some(UpdateSOEvent::ChangeDoorOpen {
                 location,
@@ -123,5 +128,6 @@ fn check(
                 play_sound,
             })
         }
+        SpecialObjectType::Torch(_) => None,
     }
 }
