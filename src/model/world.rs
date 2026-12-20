@@ -230,8 +230,7 @@ impl World {
         let voxel = area.map(|area| area.get(local_location));
 
         let special_object = area
-            .map(|area| area.get_special_object(local_location).to_owned())
-            .flatten()
+            .and_then(|area| area.get_special_object(local_location).to_owned())
             .map(|so| SpecialObjectRenderInformation {
                 base_location: Self::convert_local_to_global_location(
                     so.get_base_local_location(),

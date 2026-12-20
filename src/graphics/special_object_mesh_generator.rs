@@ -1,4 +1,4 @@
-use std::f32::consts::{FRAC_PI_2, TAU};
+use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI, TAU};
 
 use macroquad::{
     math::{Vec3, vec3},
@@ -50,12 +50,33 @@ fn generate_mesh_for_door(
 
 fn generate_mesh_for_torch(
     base_location: InternalLocation,
-    _torch: &TorchSO,
+    torch: &TorchSO,
     asset_manager: &AssetManager,
 ) -> Mesh {
-    let pos = base_location.into();
+    const OFFSET: Vec3 = vec3(0.13, 0.0, 0.0);
+    let voxel_pos = base_location.into();
 
-    asset_manager.mesh_manager.create_at(MeshId::Torch, pos)
+    if *torch == TorchSO::Vertical {
+        return asset_manager
+            .mesh_manager
+            .create_at(MeshId::Torch, voxel_pos);
+    }
+    let torch_pos = voxel_pos + OFFSET;
+    let mut mesh = asset_manager
+        .mesh_manager
+        .create_at(MeshId::Torch, torch_pos);
+    mesh_transformer::rotate_around_y(&mut mesh, torch_pos, FRAC_PI_4);
+
+    let z_angle = match torch {
+        TorchSO::Left => PI,
+        TorchSO::Front => FRAC_PI_2,
+        TorchSO::Right => 0.0,
+        TorchSO::Back => 1.5 * PI,
+        TorchSO::Vertical => unreachable!(),
+    };
+    mesh_transformer::rotate_around_z(&mut mesh, voxel_pos, z_angle);
+
+    mesh
 }
 
 fn rotate_point_around_z(point: Vec3, origin: Vec3, angle: f32) -> Vec3 {

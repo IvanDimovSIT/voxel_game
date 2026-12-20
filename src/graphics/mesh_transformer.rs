@@ -25,6 +25,35 @@ pub fn rotate_around_z_with_direction(
     rotate_direction(direction, sin_a, cos_a);
 }
 
+/// rotates a mesh around y, angle must be in range (0.0 .. TAU)
+pub fn rotate_around_y(mesh: &mut Mesh, origin: Vec3, angle: f32) {
+    debug_assert!(angle >= 0.0);
+    debug_assert!(angle <= TAU);
+    if angle <= f32::EPSILON {
+        return;
+    }
+
+    let (sin_a, cos_a) = angle.sin_cos();
+
+    for v in &mut mesh.vertices {
+        let p = &mut v.position;
+
+        let dx = p.x - origin.x;
+        let dz = p.z - origin.z;
+
+        let new_x = dx * cos_a + dz * sin_a;
+        let new_z = -dx * sin_a + dz * cos_a;
+
+        p.x = origin.x + new_x;
+        p.z = origin.z + new_z;
+
+        let n = &mut v.normal;
+        let (nx, nz) = (n.x, n.z);
+        n.x = nx * cos_a + nz * sin_a;
+        n.z = -nx * sin_a + nz * cos_a;
+    }
+}
+
 /// rotates a mesh around z, angle must be in range (0.0 .. TAU)
 pub fn rotate_around_z(mesh: &mut Mesh, origin: Vec3, angle: f32) {
     debug_assert!(angle >= 0.0);

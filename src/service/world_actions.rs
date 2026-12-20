@@ -328,7 +328,7 @@ pub fn place_special_object(
     };
 
     let special_object = if let Some(obj) =
-        SpecialObject::create(place_location, special_object_item, player_info)
+        SpecialObject::create(place_location, world, special_object_item, player_info)
     {
         obj
     } else {

@@ -48,7 +48,7 @@ pub struct Light {
 }
 impl Light {
     pub const LAMP_COL: Vec3 = vec3(1.1, 1.2, 0.9);
-    pub const TORCH_COL: Vec3 = vec3(0.7, 0.4, 0.03);
+    pub const TORCH_COL: Vec3 = vec3(0.9, 0.5, 0.05);
 
     pub fn new(position: Vec3, light: Vec3) -> Self {
         Self {

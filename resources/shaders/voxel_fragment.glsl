@@ -38,7 +38,7 @@ const float maxPlacedLightDistance = 10.0;
 // player light and shadow
 const float dropShadowRadius = 0.4;
 const float dropShadowLight = 0.2;
-const float playerLightStrength = 15.0;
+const float playerLightStrength = 8.0;
 
 // explosions
 const vec3 explosionLightColor = vec3(8.0, 3.0, 1.0);

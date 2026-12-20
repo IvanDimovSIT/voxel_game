@@ -8,6 +8,7 @@ use crate::{
         item_id::ItemId,
         location::{AreaLocation, InternalLocation, Location},
         player_info::PlayerInfo,
+        voxel::Voxel,
         world::World,
     },
     utils::StackVec,
@@ -37,8 +38,44 @@ impl DoorSO {
     }
 }
 
-#[derive(Debug, Clone, Encode, Decode)]
-pub struct TorchSO {}
+#[derive(Debug, Clone, Copy, Encode, Decode, PartialEq, Eq)]
+pub enum TorchSO {
+    Vertical,
+    Left,
+    Front,
+    Right,
+    Back,
+}
+impl TorchSO {
+    pub fn new(location: Location, player_pos: Vec3, world: &mut World) -> Self {
+        const OFFSET_TO_FACE_PLAYER: i32 = 2;
+        let place_pos: Vec3 = location.into();
+        let to_player = player_pos - place_pos;
+        let angle = to_player.y.atan2(to_player.x);
+        let quarter_turns =
+            ((angle / FRAC_PI_2).round() as i32 + OFFSET_TO_FACE_PLAYER).rem_euclid(4);
+        let torch_location_map = [
+            (location.offset_x(1), Self::Right),
+            (location.offset_y(1), Self::Front),
+            (location.offset_x(-1), Self::Left),
+            (location.offset_y(-1), Self::Back),
+        ];
+        let (try_place_location, torch) = torch_location_map[quarter_turns as usize];
+        let voxel = world.get(try_place_location);
+        if voxel.is_solid() && voxel != Voxel::SpecialObject {
+            return torch;
+        }
+
+        torch_location_map
+            .into_iter()
+            .find(|(loc, _)| {
+                let voxel = world.get(*loc);
+                voxel.is_solid() && voxel != Voxel::SpecialObject
+            })
+            .map(|(_, torch)| torch)
+            .unwrap_or(Self::Vertical)
+    }
+}
 
 #[derive(Debug, Clone, Encode, Decode)]
 pub enum SpecialObjectType {
@@ -91,13 +128,22 @@ impl SpecialObject {
         result
     }
 
-    pub fn create(location: Location, item: ItemId, player_info: &PlayerInfo) -> Option<Self> {
+    pub fn create(
+        location: Location,
+        world: &mut World,
+        item: ItemId,
+        player_info: &PlayerInfo,
+    ) -> Option<Self> {
         let object_type = match item {
             ItemId::Door => SpecialObjectType::Door(DoorSO::new(
                 location,
                 player_info.camera_controller.get_position(),
             )),
-            ItemId::Torch => SpecialObjectType::Torch(TorchSO {}),
+            ItemId::Torch => SpecialObjectType::Torch(TorchSO::new(
+                location,
+                player_info.camera_controller.get_position(),
+                world,
+            )),
             _ => return None,
         };
 
