@@ -127,7 +127,14 @@ pub fn destroy_voxel(
     }
 
     if voxel == Voxel::SpecialObject {
-        return destroy_special_object(location, player_info, world, renderer, voxel_simulator);
+        return destroy_special_object(
+            location,
+            player_info,
+            world,
+            renderer,
+            voxel_simulator,
+            voxel_particles,
+        );
     }
 
     world.set(location, Voxel::None);
@@ -149,6 +156,7 @@ fn destroy_special_object(
     world: &mut World,
     renderer: &mut Renderer,
     voxel_simulator: &mut VoxelSimulator,
+    voxel_particles: &mut VoxelParticleSystem,
 ) -> DestroyActionEvent {
     let Some(special_object) = world.get_special(location) else {
         error!(
@@ -159,6 +167,7 @@ fn destroy_special_object(
         renderer.update_location(world, location);
         return DestroyActionEvent::None;
     };
+    let voxel_for_particles = special_object.object_type.get_voxel_for_particles();
     let item_id = special_object.object_type.get_item_id();
     let locations = special_object.calculate_global_locations(location.into());
     let base_location = locations[0];
@@ -169,6 +178,11 @@ fn destroy_special_object(
     }
     renderer.update_special_object(world, base_location);
     player_info.start_action_animation();
+    voxel_particles.add_particles_for_destroyed(
+        voxel_for_particles,
+        location,
+        renderer.get_mesh_generator(),
+    );
 
     DestroyActionEvent::GainItem(item_id)
 }

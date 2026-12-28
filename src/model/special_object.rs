@@ -95,9 +95,16 @@ impl SpecialObjectType {
     }
 
     pub fn get_item_id(&self) -> ItemId {
-        match &self {
+        match self {
             SpecialObjectType::Door(_) => ItemId::Door,
             SpecialObjectType::Torch(_) => ItemId::Torch,
+        }
+    }
+
+    pub fn get_voxel_for_particles(&self) -> Voxel {
+        match self {
+            SpecialObjectType::Door(_) => Voxel::Boards,
+            SpecialObjectType::Torch(_) => Voxel::Wood,
         }
     }
 }

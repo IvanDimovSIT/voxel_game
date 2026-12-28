@@ -209,10 +209,12 @@ impl MeshGenerator {
     }
 
     pub fn generate_mesh_for_particle(&self, voxel: Voxel, position: Vec3) -> Mesh {
+        const SAMPLE_SIZE: f32 = 0.25;
+        let random_uv_sample = Self::get_random_uv_sample_for_voxel_particles(SAMPLE_SIZE);
         let vertices = Self::create_vertices_for_all_sides(voxel, Vec3::ZERO)
             .map(|vertex| Vertex {
                 position: vertex.position * Self::PARTICLE_SIZE + position,
-                uv: Self::sample_random_uv(),
+                uv: random_uv_sample.sample_uv(&vertex),
                 ..vertex
             })
             .collect();
@@ -225,11 +227,15 @@ impl MeshGenerator {
         }
     }
 
-    fn sample_random_uv() -> Vec2 {
-        let x = (rand() % 100) as f32 / 100.0;
-        let y = (rand() % 100) as f32 / 100.0;
+    fn get_random_uv_sample_for_voxel_particles(particle_uv_size: f32) -> UvRandomSample {
+        debug_assert!((0.0..=1.0).contains(&particle_uv_size));
+        let max_uv_start: f32 = 1.0 - particle_uv_size;
+        let x_offset = max_uv_start * (rand() % 100) as f32 / 100.0;
+        let y_offset = max_uv_start * (rand() % 100) as f32 / 100.0;
+        let uv_offset = vec2(x_offset, y_offset);
+        let uv_coef: Vec2 = Vec2::splat(particle_uv_size);
 
-        vec2(x, y)
+        UvRandomSample { uv_offset, uv_coef }
     }
 
     fn create_vertices_for_all_sides(voxel: Voxel, position: Vec3) -> impl Iterator<Item = Vertex> {
@@ -677,6 +683,17 @@ impl MeshGenerator {
             indices: Self::INDECIES.as_slice().to_vec(),
             texture: None,
         }
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct UvRandomSample {
+    uv_offset: Vec2,
+    uv_coef: Vec2,
+}
+impl UvRandomSample {
+    fn sample_uv(&self, vertex: &Vertex) -> Vec2 {
+        vertex.uv * self.uv_coef + self.uv_offset
     }
 }
 
