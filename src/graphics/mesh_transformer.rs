@@ -5,7 +5,32 @@ use macroquad::{
     models::Mesh,
 };
 
+use crate::utils::mix;
+
 const WORLD_UP: Vec3 = vec3(0.0, 0.0, -1.0);
+
+pub fn interpolate_meshes(result: &mut Mesh, start: &Mesh, end: &Mesh, coef: f32) {
+    debug_assert_eq!(start.vertices.len(), end.vertices.len());
+    debug_assert_eq!(start.vertices.len(), result.vertices.len());
+
+    let iter = result
+        .vertices
+        .iter_mut()
+        .zip(start.vertices.iter())
+        .zip(end.vertices.iter());
+    for ((result, start), end) in iter {
+        result.normal = mix(start.normal, end.normal, coef);
+        result.position = mix(start.position, end.position, coef);
+    }
+}
+
+pub fn clone_mesh(mesh: &Mesh) -> Mesh {
+    Mesh {
+        vertices: mesh.vertices.clone(),
+        indices: mesh.indices.clone(),
+        texture: mesh.texture.clone(),
+    }
+}
 
 /// rotates a mesh and it's direction around z, angle must be in range (0.0 .. TAU)
 pub fn rotate_around_z_with_direction(
@@ -200,6 +225,29 @@ mod tests {
     use super::*;
 
     const LIMIT: f32 = 0.0001;
+
+    #[test]
+    fn test_interpolate_meshes() {
+        let start = quad_with_normal(vec3(1.0, 0.0, 0.0));
+        let mut end = quad_with_normal(vec3(0.0, 1.0, 0.0));
+        move_mesh(&mut end, vec3(4.0, -8.0, 2.0));
+
+        for coef in [0.0, 0.25, 0.5, 1.0] {
+            let mut result = clone_mesh(&start);
+            interpolate_meshes(&mut result, &start, &end, coef);
+
+            assert_eq!(result.vertices.len(), start.vertices.len());
+            assert_eq!(result.indices, start.indices);
+
+            let vertices = start.vertices.iter().zip(end.vertices.iter());
+            for (res, (s, e)) in result.vertices.iter().zip(vertices) {
+                assert_vec_equals(res.position, e.position.lerp(s.position, coef));
+                assert_vec_equals(normal_of(res), normal_of(e).lerp(normal_of(s), coef));
+                assert_eq!(res.color, s.color);
+                assert_eq!(res.uv, s.uv);
+            }
+        }
+    }
 
     #[test]
     fn test_move_mesh() {

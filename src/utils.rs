@@ -1,7 +1,7 @@
 use std::{
     cell::RefCell,
     mem::MaybeUninit,
-    ops::{Deref, DerefMut},
+    ops::{Add, Deref, DerefMut, Mul},
 };
 
 use macroquad::math::{Vec3, vec3};
@@ -9,7 +9,10 @@ use macroquad::math::{Vec3, vec3};
 use crate::model::{area::AREA_HEIGHT, location::Location};
 
 #[inline]
-pub fn mix(a: f32, b: f32, mix_factor: f32) -> f32 {
+pub fn mix<T>(a: T, b: T, mix_factor: f32) -> T
+where
+    T: Mul<f32, Output = T> + Add<Output = T>,
+{
     debug_assert!(mix_factor >= 0.0);
     debug_assert!(mix_factor <= 1.0);
     a * mix_factor + b * (1.0 - mix_factor)

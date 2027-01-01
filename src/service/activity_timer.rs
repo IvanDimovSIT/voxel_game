@@ -45,6 +45,10 @@ impl ActivityTimer {
     pub fn get_delta(&self) -> f32 {
         self.delta
     }
+
+    pub fn get_cooldown(&self) -> f32 {
+        self.cooldown
+    }
 }
 
 #[cfg(test)]

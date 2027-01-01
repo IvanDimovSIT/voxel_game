@@ -10,7 +10,10 @@ use macroquad::{
 use crate::{
     graphics::{
         mesh_manager::{MeshId, MeshManager},
-        mesh_transformer::{move_mesh, rotate_around_z, rotate_around_z_with_direction},
+        mesh_transformer::{
+            clone_mesh, interpolate_meshes, move_mesh, rotate_around_z,
+            rotate_around_z_with_direction,
+        },
     },
     model::{player_info::PlayerInfo, voxel::Voxel, world::World},
     service::{
@@ -56,6 +59,7 @@ pub struct ButterflyCreature {
     wing_flap_activity: ActivityTimer,
     mesh_arr: [(Mesh, MeshId); 2],
     current_mesh: usize,
+    animated_mesh: Mesh,
     turn_activity: ActivityTimer,
     turn_direction: TurnDirection,
 }
@@ -63,6 +67,7 @@ impl ButterflyCreature {
     pub fn new(position: Vec3, mesh_manager: &MeshManager) -> Self {
         let mesh1 = mesh_manager.create_at(MeshId::ButterflyDown, position);
         let mesh2 = mesh_manager.create_at(MeshId::ButterflyUp, position);
+        let animated_mesh = clone_mesh(&mesh1);
         let mesh_arr = [(mesh1, MeshId::ButterflyDown), (mesh2, MeshId::ButterflyUp)];
 
         Self {
@@ -75,6 +80,7 @@ impl ButterflyCreature {
             turn_direction: TurnDirection::Middle,
             turn_activity: ActivityTimer::new(0.0, random_turn_time()),
             angle: 0.0,
+            animated_mesh,
         }
     }
 
@@ -121,6 +127,12 @@ impl ButterflyCreature {
         if self.wing_flap_activity.tick(delta) {
             self.current_mesh = (self.current_mesh + 1) % self.mesh_arr.len();
         }
+        let (start, _) = &self.mesh_arr[self.current_mesh];
+        let (end, _) = &self.mesh_arr[(self.current_mesh + 1) % self.mesh_arr.len()];
+        let coef = 1.0
+            - (self.wing_flap_activity.get_delta() / self.wing_flap_activity.get_cooldown())
+                .clamp(0.0, 1.0);
+        interpolate_meshes(&mut self.animated_mesh, start, end, coef);
     }
 
     fn turn(&mut self, delta: f32) {
@@ -176,8 +188,8 @@ impl Creature for ButterflyCreature {
     }
 
     fn get_mesh_with_index(&self) -> (&Mesh, usize) {
-        let (mesh, id) = &self.mesh_arr[self.current_mesh];
-        (mesh, id.index())
+        let (_, id) = &self.mesh_arr[self.current_mesh];
+        (&self.animated_mesh, id.index())
     }
 
     fn get_position(&self) -> Vec3 {
@@ -216,6 +228,7 @@ impl Creature for ButterflyCreature {
         let mut mesh2 = mesh_manager.create_at(MeshId::ButterflyUp, position);
         rotate_around_z_with_direction(&mut mesh1, &mut direction, position, angle);
         rotate_around_z(&mut mesh2, position, angle);
+        let animated_mesh = clone_mesh(&mesh1);
         let mesh_arr = [(mesh1, MeshId::ButterflyDown), (mesh2, MeshId::ButterflyUp)];
 
         let butterfly = Self {
@@ -228,6 +241,7 @@ impl Creature for ButterflyCreature {
             current_mesh: butterfly_dto.current_mesh,
             turn_activity: butterfly_dto.turn_activity,
             turn_direction: butterfly_dto.turn_direction,
+            animated_mesh,
         };
 
         Some(Box::new(butterfly))
